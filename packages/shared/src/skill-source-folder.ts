@@ -473,6 +473,10 @@ interface GitHubTree {
  * says so with `truncated`; a truncated tree could hide a Skill, so it is
  * refused rather than half-answered.
  *
+ * The listing starts at `location.path` (the `<ref>:<path>` tree-ish), not the
+ * project root, so a folder in a project too large to list whole is still
+ * searchable. GitHub reports its paths relative to that folder.
+ *
  * @throws SkillFolderError as `discoverSkillFolders` documents.
  */
 async function discoverGitHub(
@@ -481,7 +485,8 @@ async function discoverGitHub(
   ref: string,
   markers: readonly string[],
 ): Promise<SkillSourceLocation[]> {
-  const url = `${transport.config.api_base}/repos/${location.project}/git/trees/${encodeURIComponent(ref)}?recursive=1`;
+  const treeish = location.path === "" ? ref : `${ref}:${location.path}`;
+  const url = `${transport.config.api_base}/repos/${location.project}/git/trees/${encodeURIComponent(treeish)}?recursive=1`;
   const res = await request(transport, url);
   if (!res.ok) throw failure(transport, res);
 
@@ -491,9 +496,7 @@ async function discoverGitHub(
   }
 
   const prefix = location.path === "" ? "" : `${location.path}/`;
-  const blobPaths = body.tree
-    .filter((entry) => entry.type === "blob" && entry.path.startsWith(prefix))
-    .map((entry) => entry.path);
+  const blobPaths = body.tree.filter((entry) => entry.type === "blob").map((entry) => `${prefix}${entry.path}`);
   return skillFolders(location, ref, blobPaths, markers);
 }
 

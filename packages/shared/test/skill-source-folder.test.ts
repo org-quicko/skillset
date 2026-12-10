@@ -428,6 +428,8 @@ describe("what a provider's refusals mean", () => {
 describe("Finding every Skill folder under a location", () => {
   const ROOT_GITHUB: SkillSourceLocation = { provider: "github", project: "acme/skills", ref: "main", path: "" };
   const ghTree = (ref: string) => `https://api.github.com/repos/acme/skills/git/trees/${ref}?recursive=1`;
+  const ghFolderTree = (ref: string, path: string) =>
+    `https://api.github.com/repos/acme/skills/git/trees/${encodeURIComponent(`${ref}:${path}`)}?recursive=1`;
   const tree = (...blobs: string[]) => ({ truncated: false, tree: blobs.map((path) => ({ path, type: "blob" })) });
 
   const ROOT_GITLAB: SkillSourceLocation = {
@@ -453,6 +455,27 @@ describe("Finding every Skill folder under a location", () => {
       const found = await discoverSkillFolders(ROOT_GITHUB, { fetch: github.fetch, markers: PLUGIN_MANIFEST_PATHS });
 
       expect(found.map((location) => location.path).sort()).toEqual(["plugins/review", "plugins/ship"]);
+    });
+
+    it("finds plugins in a folder of a repository too large for GitHub to list whole", async () => {
+      const github = stub({
+        [ghTree("main")]: { ...tree("resources/plugins/review/.claude-plugin/plugin.json"), truncated: true },
+        [ghFolderTree("main", "resources/plugins")]: tree(
+          "review/.claude-plugin/plugin.json",
+          "review/skills/lint/SKILL.md",
+          "ship/.claude-plugin/plugin.json",
+        ),
+      });
+
+      const found = await discoverSkillFolders(
+        { ...ROOT_GITHUB, path: "resources/plugins" },
+        { fetch: github.fetch, markers: PLUGIN_MANIFEST_PATHS },
+      );
+
+      expect(found.map((location) => location.path).sort()).toEqual([
+        "resources/plugins/review",
+        "resources/plugins/ship",
+      ]);
     });
 
     it("returns the repository root when the plugin sits there", async () => {
@@ -490,11 +513,15 @@ describe("Finding every Skill folder under a location", () => {
     });
 
     it("only looks under the given folder", async () => {
-      const github = stub({ [ghTree("main")]: tree("apps/a/SKILL.md", "apps-old/b/SKILL.md", "other/c/SKILL.md") });
+      const github = stub({
+        [ghTree("main")]: tree("apps/a/SKILL.md", "apps-old/b/SKILL.md", "other/c/SKILL.md"),
+        [ghFolderTree("main", "apps")]: tree("a/SKILL.md"),
+      });
 
       const found = await discoverSkillFolders({ ...ROOT_GITHUB, path: "apps" }, { fetch: github.fetch });
 
       expect(found.map((location) => location.path)).toEqual(["apps/a"]);
+      expect(github.urls).toEqual([ghFolderTree("main", "apps")]);
     });
 
     it("finds a Skill exactly at the depth limit, but not past it", async () => {
