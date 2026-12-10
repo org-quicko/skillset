@@ -45,16 +45,6 @@ const ANONYMOUS_MESSAGES: Record<Exclude<SkillFolderReason, "not_found">, string
   uncompressed_too_large: "That folder is larger than a Skill may be.",
 };
 
-/**
- * `ANONYMOUS_MESSAGES`'s two folder-shaped sentences, reworded for a walk that
- * searches a project rather than reading one named folder — `empty_folder`
- * means no Skill was found anywhere in it, and `too_many_entries` means the
- * walk gave up rather than that one folder is oversized.
- */
-const DISCOVERY_MESSAGES: Partial<Record<Exclude<SkillFolderReason, "not_found">, string>> = {
-  too_many_entries: "That project has more to search than a discovery walk will look through.",
-};
-
 /** What a discovery walk looks for: Skill folders, or Plugin roots. */
 export type SourceKind = "skill" | "plugin";
 
@@ -64,10 +54,20 @@ const DISCOVERY: Record<SourceKind, { route: string; noun: string; markers?: rea
   plugin: { route: "plugins", noun: "plugin", markers: PLUGIN_MANIFEST_PATHS },
 };
 
-/** The sentence for a reason a discovery walk refused on. */
+/**
+ * The sentence for a reason a discovery walk refused on.
+ *
+ * @remarks
+ * `empty_folder` and `too_many_entries` are reworded from `ANONYMOUS_MESSAGES`
+ * because they describe a search across a project, not one named folder.
+ */
 function discoveryFailureMessage(reason: Exclude<SkillFolderReason, "not_found">, kind: SourceKind): string {
-  if (reason === "empty_folder") return `No ${DISCOVERY[kind].noun} was found under that project or folder.`;
-  return DISCOVERY_MESSAGES[reason] ?? ANONYMOUS_MESSAGES[reason];
+  const { noun } = DISCOVERY[kind];
+  if (reason === "empty_folder") return `No ${noun} was found under that project or folder.`;
+  if (reason === "too_many_entries") {
+    return `This repository is too large to search from its root. Paste the URL of the folder that contains the ${noun}.`;
+  }
+  return ANONYMOUS_MESSAGES[reason];
 }
 
 /**

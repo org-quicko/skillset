@@ -566,6 +566,20 @@ describe("Importing a Skill from a Git Provider (ADR-0024)", () => {
       );
     });
 
+    it("tells the writer to paste a folder when the repository is too large to search", async () => {
+      await ready();
+      const provider = stub({ [ROOT_TREE]: { ...tree("plugins/review/.claude-plugin/plugin.json"), truncated: true } });
+
+      await expect(imports.listSkillFolders(writer.id, rootLocation(), provider.fetch, "plugin")).rejects.toMatchObject({
+        code: "import_rejected",
+        message:
+          "This repository is too large to search from its root. Paste the URL of the folder that contains the plugin.",
+      });
+      await expect(imports.listSkillFolders(writer.id, rootLocation(), provider.fetch)).rejects.toThrow(
+        "This repository is too large to search from its root. Paste the URL of the folder that contains the Skill.",
+      );
+    });
+
     it("refuses when no Integration is configured, before looking for a Connection", async () => {
       await clearAll();
       const res = await post(writerCookie, rootBody(), DISCOVER_PATH);
