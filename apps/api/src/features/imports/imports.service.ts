@@ -187,9 +187,9 @@ export class ImportsService {
    * as a missing project rather than an uninstalled app. Two reasons read
    * differently because they describe a walk's outcome, not one named
    * folder's: finding nothing at all means no Skill was found, not that the
-   * folder itself is empty, and running out of room means the project has
-   * more to search than a walk will look through, not that one folder holds
-   * too many files.
+   * folder itself is empty, and running out of room means the repository is
+   * too large to search from there, so the writer is asked for a narrower
+   * folder, not told that one folder holds too many files.
    *
    * @param userId - The writer discovering, whose Connection is spent.
    * @param location - The provider, project, ref, and folder to search from.
@@ -207,8 +207,8 @@ export class ImportsService {
    * installed on the project's owner, rather than a missing folder.
    * @throws ImportFailedError if the provider refuses for any other reason,
    * rate-limits the request, or cannot be reached.
-   * @throws ImportRejectedError if nothing of `kind` was found, or the project holds
-   * more entries than a discovery walk will search.
+   * @throws ImportRejectedError if nothing of `kind` was found, or the repository is
+   * too large to search from `location.path`.
    * @example
    * ```ts
    * const found = await imports.listSkillFolders(user.id, {
@@ -244,13 +244,14 @@ export class ImportsService {
       // outcome, not a single named folder's — REJECTION_MESSAGES's wording for
       // both ("that folder is empty" / "that folder holds more files than a
       // Skill may contain") is written for the latter and would mislead here.
+      const noun = kind === "plugin" ? "plugin" : "Skill";
       if (cause.reason === "empty_folder") {
-        throw new ImportRejectedError(
-          `No ${kind === "plugin" ? "plugin" : "Skill"} was found under that project or folder.`,
-        );
+        throw new ImportRejectedError(`No ${noun} was found under that project or folder.`);
       }
       if (cause.reason === "too_many_entries") {
-        throw new ImportRejectedError("That project has more to search than a discovery walk will look through.");
+        throw new ImportRejectedError(
+          `This repository is too large to search from its root. Paste the URL of the folder that contains the ${noun}.`,
+        );
       }
 
       const integration = await this.connections.integrationFor(userId, location.provider);
