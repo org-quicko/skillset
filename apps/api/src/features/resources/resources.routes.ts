@@ -66,6 +66,12 @@ function isInstallSource(value: string): value is InstallSource {
 const ARTIFACT_FILE_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
 
 /**
+ * The `Cache-Control` every Artifact's bytes are served under, so that no
+ * shared cache hands them to a caller who did not authenticate (ADR-0047).
+ */
+const ARTIFACT_CACHE_CONTROL = "private, no-store";
+
+/**
  * Whether an Artifact file's `content-type` is exempt from
  * `ARTIFACT_FILE_CSP`.
  *
@@ -202,6 +208,7 @@ export const resourcesRoutes = createRouter()
       "content-type": file.contentType,
       "content-length": String(file.size),
       "x-content-type-options": "nosniff",
+      "cache-control": ARTIFACT_CACHE_CONTROL,
       ...(isCspExempt(file.contentType) ? {} : { "content-security-policy": ARTIFACT_FILE_CSP }),
     });
   })
@@ -224,5 +231,6 @@ export const resourcesRoutes = createRouter()
       "content-type": ARTIFACT_ARCHIVE_CONTENT_TYPE,
       "content-length": String(bytes.byteLength),
       "content-disposition": `attachment; filename="${name}.zip"`,
+      "cache-control": ARTIFACT_CACHE_CONTROL,
     });
   });

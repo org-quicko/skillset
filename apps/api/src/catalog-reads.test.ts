@@ -127,6 +127,14 @@ describe("who can read the catalog (ADR-0047)", () => {
     });
   });
 
+  it.each(["/api/resources/:id/artifact", "/api/resources/:id/files/SKILL.md"])(
+    "lets no shared cache keep the bytes of %s",
+    async (read) => {
+      const res = await context.app.request(read.replace(":id", skillId), { headers: session });
+      expect(res.headers.get("cache-control")).toContain("private");
+    },
+  );
+
   it.each([
     "/api/health",
     "/api/setup",
