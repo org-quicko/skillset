@@ -27,6 +27,15 @@ const CLI_PACKAGE = "@in-org-quicko/skillset-cli";
 /** How a plugin installed with the CLI is kept up to date, for every agent. */
 const UPDATE_NOTE = "Run skillset plugins update to bring it up to date after a new version is published.";
 
+/**
+ * The line that tells a reader to log the CLI in, which every install from the Registry needs.
+ *
+ * @param origin - The Registry's public origin.
+ */
+export function cliLoginNote(origin: string): string {
+  return `First time: run npx ${CLI_PACKAGE} login --registry ${origin} with a Token from Settings → Tokens.`;
+}
+
 /** The `skillset plugins install` command that installs a Plugin for one agent. */
 function cliInstallCommand(
   { name, namespace, origin }: PluginInstallContext,
@@ -55,7 +64,7 @@ export const PLUGIN_INSTALL_GUIDES: Record<
       },
       { text: "Restart Claude Code to load it." },
     ],
-    note: `Needs the claude CLI on your PATH. ${UPDATE_NOTE}`,
+    note: `${cliLoginNote(context.origin)} Needs the claude CLI on your PATH. ${UPDATE_NOTE}`,
   }),
   cursor: (context) => ({
     steps: [
@@ -65,7 +74,7 @@ export const PLUGIN_INSTALL_GUIDES: Record<
       },
       { text: 'Restart Cursor, or run "Developer: Reload Window", to load it.' },
     ],
-    note: `Cursor has no command to install a plugin from a marketplace, so the CLI copies it in. ${UPDATE_NOTE}`,
+    note: `${cliLoginNote(context.origin)} Cursor has no command to install a plugin from a marketplace, so the CLI copies it in. ${UPDATE_NOTE}`,
   }),
   codex: (context) => ({
     steps: [
@@ -74,6 +83,6 @@ export const PLUGIN_INSTALL_GUIDES: Record<
         command: cliInstallCommand(context, "codex"),
       },
     ],
-    note: `Needs the codex CLI on your PATH. ${UPDATE_NOTE}`,
+    note: `${cliLoginNote(context.origin)} Needs the codex CLI on your PATH. ${UPDATE_NOTE}`,
   }),
 };

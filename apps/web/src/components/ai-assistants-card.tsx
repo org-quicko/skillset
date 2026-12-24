@@ -14,12 +14,16 @@ const MCP_PACKAGE = "@in-org-quicko/skillset-mcp";
  */
 const MCPB_DOWNLOAD_PATH = "/mcp.mcpb";
 
+/** Stands where the reader's own Token goes in a snippet; a real one is never filled in. */
+const TOKEN_PLACEHOLDER = "<token>";
+
 /** The `mcp_servers.skill-registry` table Codex's `~/.codex/config.toml` needs. */
 function codexConfig(registryUrl: string): string {
   return [
     "[mcp_servers.skill-registry]",
     'command = "npx"',
     `args = ["-y", "${MCP_PACKAGE}", "--registry", "${registryUrl}"]`,
+    `env = { SKILLSET_TOKEN = "${TOKEN_PLACEHOLDER}" }`,
   ].join("\n");
 }
 
@@ -31,6 +35,7 @@ function mcpServersConfig(registryUrl: string): string {
         "skill-registry": {
           command: "npx",
           args: ["-y", MCP_PACKAGE, "--registry", registryUrl],
+          env: { SKILLSET_TOKEN: TOKEN_PLACEHOLDER },
         },
       },
     },
@@ -58,7 +63,9 @@ export function AiAssistantsCard() {
         <h2 className="text-sm font-medium">AI Assistants</h2>
         <p className="max-w-2xl text-xs text-muted-foreground">
           Connect this Registry&apos;s MCP server to a coding assistant so it can search, install,
-          and publish Skills directly.
+          and publish Skills directly. It needs a Token from Settings → Tokens: put it where a
+          snippet says {TOKEN_PLACEHOLDER}, and do not commit that file (.mcp.json is usually
+          checked in).
         </p>
       </div>
 
@@ -74,7 +81,7 @@ export function AiAssistantsCard() {
           <Panel contentClassName="p-0" className="bg-transparent">
             <InfoRow
               title="MCP Bundle"
-              description="A single file that installs this Registry's MCP server into a host that can't run npx, like Claude Desktop's Extensions."
+              description="A single file that installs this Registry's MCP server into a host that can't run npx, like Claude Desktop's Extensions. It asks for this Registry's URL and a Token."
             >
               <Button variant="outline" size="sm" asChild>
                 <a href={MCPB_DOWNLOAD_PATH} aria-label="Download MCP Bundle">

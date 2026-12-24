@@ -2,6 +2,7 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { IconSwap } from "@/components/icon-swap";
 import { Panel } from "@/components/panel";
+import { cliLoginNote } from "@/lib/plugin-install";
 import { cn } from "@/lib/utils";
 
 type Tab = "command" | "prompt";
@@ -92,6 +93,11 @@ export function SkillInstallCard({ name, namespace }: { name: string; namespace?
           />
         </button>
       </div>
+      {tab === "command" && (
+        <p className="mt-3 text-xs text-pretty text-muted-foreground">
+          {cliLoginNote(window.location.origin)}
+        </p>
+      )}
     </Panel>
   );
 }
