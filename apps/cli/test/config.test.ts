@@ -104,7 +104,7 @@ describe("resolveCredentials", () => {
 });
 
 describe("resolveRegistryAccess", () => {
-  it("needs only a Registry, since reads need no Token (ADR-0013)", () => {
+  it("reports a Registry that has no Token", () => {
     expect(resolveRegistryAccess({ SKILLSET_REGISTRY: "https://env.example" }, null)).toEqual({
       registry: "https://env.example",
       token: undefined,

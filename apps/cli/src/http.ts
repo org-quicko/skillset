@@ -39,12 +39,7 @@ export class RegistryRedirectedError extends ApiError {
 export interface RegistryClient {
   fetch: typeof fetch;
   registry: string;
-  /** Absent for reads made without a Token (ADR-0013) and for the one call login makes before a Token is confirmed to work. */
-  token?: string;
-}
-
-function authHeaders(client: RegistryClient): Record<string, string> {
-  return client.token ? { authorization: `Bearer ${client.token}` } : {};
+  token: string;
 }
 
 /**
@@ -55,7 +50,7 @@ function authHeaders(client: RegistryClient): Record<string, string> {
  * The URL is always on the Registry's own origin, so the Token goes nowhere else: `fetch`
  * itself drops `authorization` when a redirect leaves that origin.
  *
- * @param client - Where to send the request and, when there is one, the Token to authenticate with.
+ * @param client - Where to send the request and the Token to authenticate with.
  * @param path - Absolute path on the Registry, e.g. `/api/users/me`.
  * @param init - Extra `fetch` options; its headers are merged over the Token's.
  * @returns The 2xx response.
@@ -72,7 +67,7 @@ export async function sendToRegistry(client: RegistryClient, path: string, init:
   try {
     res = await client.fetch(new URL(path, client.registry), {
       ...init,
-      headers: { ...authHeaders(client), ...init.headers },
+      headers: { authorization: `Bearer ${client.token}`, ...init.headers },
     });
   } catch (error) {
     throw new RegistryUnreachableError(client.registry, error);
@@ -100,7 +95,7 @@ export async function sendToRegistry(client: RegistryClient, path: string, init:
 /**
  * Sends one JSON request to the Registry — the single path every CLI call takes.
  *
- * @param client - Where to send the request and, when there is one, the Token to authenticate with.
+ * @param client - Where to send the request and the Token to authenticate with.
  * @param path - Path under the API, e.g. `/users/me` — the `/api` mount prefix is added here.
  * @param schema - Parses the success response; pass `null` for a body-less response (e.g. 204).
  * @param init - Extra `fetch` options; its headers are merged over the defaults.
@@ -142,7 +137,7 @@ export async function registryFetch<T>(
 /**
  * Downloads a binary response — in practice, a Skill's Artifact.
  *
- * @param client - Where to send the request and, when there is one, the Token to authenticate with.
+ * @param client - Where to send the request and the Token to authenticate with.
  * @param path - Path under the API, e.g. `/resources/{id}/artifact`.
  * @returns The response body as bytes.
  * @throws RegistryUnreachableError when the request never got an answer.

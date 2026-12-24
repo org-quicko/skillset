@@ -28,7 +28,7 @@ import {
 import { detectAgentId, recordInstall } from "./installed.js";
 import { rethrowValidationError } from "../errors.js";
 import { ApiError, downloadBinary, registryFetch, uploadArtifactFiles, type RegistryClient } from "../http.js";
-import { openReadClient, type SessionDeps } from "../session.js";
+import { findAuthenticatedClient, openAuthenticatedClient, type SessionDeps } from "../session.js";
 import { z } from "zod";
 
 /** One selectable Agent, as the searchable prompt shows it. */
@@ -274,8 +274,8 @@ async function resolveFromUrl(
  * refused or unreachable Submission is reported alongside that success rather
  * than turning it into a failure.
  */
-async function submitForApproval(client: RegistryClient, bundle: SkillBundle): Promise<SubmissionOutcome> {
-  if (!client.token) return { status: "not-logged-in" };
+async function submitForApproval(client: RegistryClient | null, bundle: SkillBundle): Promise<SubmissionOutcome> {
+  if (!client) return { status: "not-logged-in" };
   try {
     const submitted = await registryFetch(
       client,
@@ -303,7 +303,7 @@ async function submitForApproval(client: RegistryClient, bundle: SkillBundle): P
  * `--scope`, `--copy`, and `--force` when given, and `--name`, which a URL requires.
  * @returns Where the Skill's files were written, the Agent chosen, how its directory
  * was linked, and — for a URL — what became of submitting it for approval.
- * @throws Error when no Registry is configured; when `--scope` is missing and no terminal is
+ * @throws Error when not logged in and `name` is not a URL; when `--scope` is missing and no terminal is
  * attached, so there is nothing to prompt and nothing to default to; when `--agent` or
  * `--scope` names something unknown; when a URL is given without `--name` or with
  * `--namespace`, or `--name` is given without a URL; when git cannot clone the URL, it holds
@@ -313,16 +313,17 @@ async function submitForApproval(client: RegistryClient, bundle: SkillBundle): P
  * @throws RegistryUnreachableError when the Registry cannot be reached.
  *
  * @remarks
- * Reads need no Token (ADR-0013), so a Registry install works against a Registry the User
- * has never logged in to. Everything that can fail without the network — the terminal check
- * and the flags — is checked first, matching publish's local-validation-first behaviour.
+ * An install from the Registry needs a login; one from a URL contacts the Registry only to
+ * submit the Skill, so it works without. Everything that can fail without the network — the
+ * terminal check and the flags — is checked first, matching publish's local-validation-first
+ * behaviour.
  * When `--agent` is omitted and no terminal is attached, the Agent is detected from the
  * environment and the project's Agent directories (the same ladder the MCP server uses); an
  * unresolved detection installs into `.agents/skills` and links nothing.
  *
  * A URL is cloned with the User's own git, so a private repository they can clone installs
  * too (ADR-0044). It is recorded in the lockfile with its Source and no Registry revision,
- * and — when a Token is configured — submitted for an Admin to approve. Once approved, the
+ * and — when logged in — submitted for an Admin to approve. Once approved, the
  * Registry reports a revision, the Skill reads `outdated`, and `skillset update` moves it
  * onto the Registry's copy.
  *
@@ -333,7 +334,6 @@ async function submitForApproval(client: RegistryClient, bundle: SkillBundle): P
  * ```
  */
 export async function runInstall(deps: InstallDeps, options: InstallOptions): Promise<InstallReport> {
-  const client = await openReadClient(deps);
   const fromUrl = isRepositoryUrl(options.name);
 
   // ADR-0029
@@ -341,6 +341,7 @@ export async function runInstall(deps: InstallDeps, options: InstallOptions): Pr
     if (options.scope === "user") {
       throw new Error("MCP Server installation is project scope only (--scope user is unsupported).");
     }
+    const client = await openAuthenticatedClient(deps);
     const query = options.namespace ? `?namespace=${encodeURIComponent(options.namespace)}` : "";
     const mcp = await registryFetch(
       client,
@@ -377,10 +378,17 @@ export async function runInstall(deps: InstallDeps, options: InstallOptions): Pr
     throw new Error("--name picks a Skill out of a repository URL; to install from the Registry, pass the name itself.");
   }
 
-  const skill =
-    fromUrl && options.skillName
-      ? await resolveFromUrl(options.name, deps.env, options.skillName, deps.progress)
-      : await resolveFromRegistry(client, options);
+  let client: RegistryClient | null;
+  let skill: ResolvedSkill;
+  if (fromUrl && options.skillName) {
+    client = await findAuthenticatedClient(deps);
+    skill = await resolveFromUrl(options.name, deps.env, options.skillName, deps.progress);
+  } else {
+    client = await openAuthenticatedClient(deps);
+    skill = await resolveFromRegistry(client, options);
+  }
+  // Empty for a URL install without a login, which leaves the lockfile's Registry as it was.
+  const registry = client?.registry ?? "";
 
   // Agent before Scope, matching the ticket's prompt order. With no flag and no terminal, the
   // Agent is detected rather than prompted for.
@@ -388,15 +396,15 @@ export async function runInstall(deps: InstallDeps, options: InstallOptions): Pr
   const scope = flagScope ?? parseScope(await deps.promptChoice("Install for which scope?", SCOPES));
 
   if (!options.force) {
-    await refuseIfDifferentlyNamed(deps, scope, skill.name, skill.namespace, client.registry);
-    await refuseIfLocallyModified(deps, scope, skill.name, client.registry);
+    await refuseIfDifferentlyNamed(deps, scope, skill.name, skill.namespace, registry);
+    await refuseIfLocallyModified(deps, scope, skill.name, registry);
   }
 
   const report = await installSkill({ cwd: deps.cwd, env: deps.env, homeDir: deps.homeDir }, skill.name, skill.files, scope, agentId, {
     copy: options.copy ?? false,
   });
 
-  await recordInstall(deps, scope, client.registry, skill.name, {
+  await recordInstall(deps, scope, registry, skill.name, {
     ...skill.origin,
     namespace: skill.namespace,
     content_hash: hashSkillFiles(skill.files),
@@ -404,8 +412,8 @@ export async function runInstall(deps: InstallDeps, options: InstallOptions): Pr
   });
 
   if (!skill.bundle) return report;
-  if (client.token) deps.progress?.start("Submitting to the Registry");
+  if (client) deps.progress?.start("Submitting to the Registry");
   const submission = await submitForApproval(client, skill.bundle);
-  if (client.token) deps.progress?.stop(submission.status === "failed" ? "Submission failed" : "Submission done");
+  if (client) deps.progress?.stop(submission.status === "failed" ? "Submission failed" : "Submission done");
   return { ...report, submission };
 }

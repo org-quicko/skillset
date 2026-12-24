@@ -79,7 +79,7 @@ function depsFor(
   const deps: PluginInstallDeps = {
     fetch,
     configPath: join(home, "config", "config.json"),
-    env: { SKILLSET_REGISTRY: registry },
+    env: { SKILLSET_REGISTRY: registry, SKILLSET_TOKEN: "secret" },
     homeDir: home,
     isTTY: false,
     promptChoice: async () => {
@@ -133,9 +133,7 @@ describe("runPluginInstall", () => {
   });
 
   it("reads the hosted marketplace with the Token", async () => {
-    const { deps, calls } = depsFor(() => plugin(["claude-code"]), {
-      overrides: { env: { SKILLSET_REGISTRY: HOSTED, SKILLSET_TOKEN: "secret" } },
-    });
+    const { deps, calls } = depsFor(() => plugin(["claude-code"]));
     await runPluginInstall(deps, { name: "review-suite" });
 
     const marketplace = calls.find((call) => call.url.endsWith("/marketplace.json"));

@@ -8,6 +8,7 @@ import { writeConfig } from "../src/config.js";
 import { jsonResponse, stubFetch } from "./helpers.js";
 
 const encoder = new TextEncoder();
+const LOGGED_IN = { SKILLSET_REGISTRY: "https://registry.example", SKILLSET_TOKEN: "secret" };
 
 function fakeSkill(overrides: Partial<Record<string, unknown>> = {}) {
   return {
@@ -100,17 +101,7 @@ async function withTempDirs<T>(run: (dirs: { configDir: string; cwd: string }) =
 }
 
 describe("runInstall", () => {
-  it("errors when no Registry is configured, before any network call", async () => {
-    await withTempDirs(async ({ configDir }) => {
-      const { fetch: fetchImpl, calls } = stubFetch(() => jsonResponse(200, {}));
-      await expect(
-        runInstall(baseDeps({ fetch: fetchImpl, configPath: join(configDir, "config.json") }), { name: "code-review" }),
-      ).rejects.toThrow(/No Registry configured/);
-      expect(calls).toHaveLength(0);
-    });
-  });
-
-  it("installs with no Token at all — reads need none (ADR-0013)", async () => {
+  it("sends the Token for the metadata and for the Artifact", async () => {
     await withTempDirs(async ({ configDir, cwd }) => {
       const { fetch: fetchImpl, calls } = stubRegistry();
 
@@ -118,7 +109,7 @@ describe("runInstall", () => {
         baseDeps({
           fetch: fetchImpl,
           configPath: join(configDir, "config.json"),
-          env: { SKILLSET_REGISTRY: "https://registry.example" },
+          env: LOGGED_IN,
           cwd,
           homeDir: cwd,
         }),
@@ -126,8 +117,9 @@ describe("runInstall", () => {
       );
 
       expect(report.skillDirectory).toBe(join(cwd, ".agents", "skills", "code-review"));
+      expect(calls).toHaveLength(2);
       for (const call of calls) {
-        expect(call.init?.headers).not.toHaveProperty("authorization");
+        expect(call.init?.headers).toMatchObject({ authorization: "Bearer secret" });
       }
     });
   });
@@ -140,7 +132,7 @@ describe("runInstall", () => {
         baseDeps({
           fetch: fetchImpl,
           configPath: join(configDir, "config.json"),
-          env: { SKILLSET_REGISTRY: "https://registry.example" },
+          env: LOGGED_IN,
           cwd,
           homeDir: cwd,
         }),
@@ -340,7 +332,7 @@ describe("runInstall and Namespaces (ADR-0042)", () => {
     return baseDeps({
       fetch: fetchImpl,
       configPath: join(configDir, "config.json"),
-      env: { SKILLSET_REGISTRY: "https://registry.example" },
+      env: LOGGED_IN,
       cwd,
       homeDir: cwd,
     });

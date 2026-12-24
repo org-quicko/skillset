@@ -20,7 +20,7 @@ import {
 } from "@in-org-quicko/skillset-installer";
 import { z } from "zod";
 import { downloadBinary, registryFetch, sendToRegistry, type RegistryClient } from "../http.js";
-import { openReadClient, type SessionDeps } from "../session.js";
+import { openAuthenticatedClient, type SessionDeps } from "../session.js";
 
 export { servesHostedMarketplace, type PluginUpdateOutcome } from "@in-org-quicko/skillset-installer";
 
@@ -127,13 +127,12 @@ async function chooseAgent(
  *
  * Every install is remembered beside the CLI's config, so `skillset plugins
  * update` can bring it up to date. Installing one already installed updates it.
- * Reads need no Token (ADR-0013).
  *
  * @param deps - The Registry session, home directory, whether a terminal is attached, how
  * to prompt for an agent, and how to run an agent's CLI.
  * @param options - The Plugin's name, plus `--namespace` and `--agent` when given.
  * @returns The Plugin, the agent chosen, every agent it supports, and what the install did.
- * @throws Error when no Registry is configured; when `--agent` is unknown or names an agent
+ * @throws Error when not logged in; when `--agent` is unknown or names an agent
  * the Plugin has no manifest for; when the Plugin supports several agents, `--agent` was
  * omitted, and no terminal is attached; when the agent's CLI is missing or fails; or,
  * naming the rule, when the downloaded Artifact fails inspection.
@@ -149,7 +148,7 @@ export async function runPluginInstall(
   deps: PluginInstallDeps,
   options: PluginInstallOptions,
 ): Promise<PluginInstallResult> {
-  const client = await openReadClient(deps);
+  const client = await openAuthenticatedClient(deps);
   const plugin = await fetchPlugin(client, options.name, options.namespace);
   const agent = await chooseAgent(deps, plugin.agents, options.agent);
   const report = await installRegistryPlugin(pluginContext(deps), pluginRegistry(client), plugin, agent);
@@ -179,7 +178,7 @@ export interface PluginUpdateOptions {
  * @param deps - As for {@link runPluginInstall}.
  * @param options - Which Plugin, Namespace and agent to update, and whether to force it.
  * @returns One outcome per installed Plugin and agent considered.
- * @throws Error when no Registry is configured, when `--agent` is unknown, or when the
+ * @throws Error when not logged in, when `--agent` is unknown, or when the
  * named Plugin was never installed with Skillset.
  * @example
  * ```ts
@@ -190,7 +189,7 @@ export async function runPluginUpdate(
   deps: PluginInstallDeps,
   options: PluginUpdateOptions,
 ): Promise<PluginUpdateOutcome[]> {
-  const client = await openReadClient(deps);
+  const client = await openAuthenticatedClient(deps);
   const agent = options.agent === undefined ? undefined : parseAgent(options.agent);
   return updateRegistryPlugins(pluginContext(deps), pluginRegistry(client), { ...options, agent });
 }

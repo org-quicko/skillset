@@ -10,17 +10,15 @@ export const ConfigSchema = z.object({
 });
 export type Config = z.infer<typeof ConfigSchema>;
 
-export const NOT_LOGGED_IN_MESSAGE =
-  "Not logged in. Run `skillset login` or set SKILLSET_REGISTRY and SKILLSET_TOKEN.";
+/** What a command says when it has no Token. `registry` is the resolved one, when there is one. */
+export function notLoggedInMessage(registry = "<url>"): string {
+  return `Not logged in. Run \`skillset login --registry ${registry}\` or set SKILLSET_REGISTRY and SKILLSET_TOKEN.`;
+}
 
-/** Reads need no Token (ADR-0013), so they fail on the Registry's location alone. */
-export const NO_REGISTRY_MESSAGE =
-  "No Registry configured. Run `skillset login` or set SKILLSET_REGISTRY.";
-
-/** Where to reach the Registry, and the Token to authenticate with when one is available. */
+/** Where the Registry is, and the Token to authenticate with when one is available. */
 export interface RegistryAccess {
   registry: string;
-  /** Absent when only a Registry location is configured — enough for reads, not for writes. */
+  /** Absent when only a Registry location is configured, which is not enough to contact it. */
   token?: string;
 }
 
@@ -116,7 +114,7 @@ export function assertTokenIsSendable(token: string, registry: string): void {
 }
 
 /**
- * Combines the environment and the config file into the credentials a write needs.
+ * Combines the environment and the config file into the credentials every Registry request needs.
  *
  * @param env - The process environment; `SKILLSET_REGISTRY` and `SKILLSET_TOKEN` each win
  * over the corresponding config-file field, so the same command works in CI with no login
@@ -139,13 +137,12 @@ export function resolveCredentials(env: NodeJS.ProcessEnv, fileConfig: Config | 
 }
 
 /**
- * The same resolution as {@link resolveCredentials}, but for commands that only read.
+ * Resolves the Registry location, and the Token that may be sent to it.
  *
  * @param env - The process environment; the same two variables override the config file.
  * @param fileConfig - What {@link readConfig} returned, or `null` when nothing is stored.
  * @returns The Registry location plus a Token when one is configured, or `null` when not
- * even a location is known. Reads do not require authentication (ADR-0013), so a missing
- * Token is not a failure here — it just means the request goes out anonymously.
+ * even a location is known.
  *
  * @remarks
  * A stored Token belongs to the Registry it was stored against, so it is only offered

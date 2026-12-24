@@ -64,7 +64,7 @@ function stubRegistry(state: { updatedAt: string; body: string }) {
 }
 
 function deps(fetchImpl: typeof fetch, cwd: string, configPath: string): InstalledDeps {
-  return { fetch: fetchImpl, configPath, env: { SKILLSET_REGISTRY: REGISTRY }, cwd, homeDir: cwd };
+  return { fetch: fetchImpl, configPath, env: { SKILLSET_REGISTRY: REGISTRY, SKILLSET_TOKEN: "secret" }, cwd, homeDir: cwd };
 }
 
 function installDeps(fetchImpl: typeof fetch, cwd: string, configPath: string): InstallDeps {
