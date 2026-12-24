@@ -253,7 +253,7 @@ describe("Publishing and reading Skills (ticket 03)", () => {
     expect(res.status).toBe(200);
     const published = (await res.json()) as ApiPublished;
 
-    const read = await context.app.request(`/api/resources/${published.skill.id}`);
+    const read = await context.app.request(`/api/resources/${published.skill.id}`, { headers: { cookie: reader.cookie } });
     expect(read.status).toBe(200);
 
     expect(published.skill).toEqual((await read.json()) as ApiSkill);
@@ -274,7 +274,7 @@ describe("Publishing and reading Skills (ticket 03)", () => {
       body: "Body.\n",
     });
 
-    const res = await context.app.request("/api/resources?q=claims");
+    const res = await context.app.request("/api/resources?q=claims", { headers: { cookie: reader.cookie } });
     expect(res.status).toBe(200);
 
     const page = (await res.json()) as ApiPage;
@@ -295,21 +295,21 @@ describe("Publishing and reading Skills (ticket 03)", () => {
     expect(res.status).toBe(200);
     expect(((await res.json()) as ApiPublished).skill.source).toBe("https://github.com/org-quicko/skillset");
 
-    const read = await context.app.request("/api/resources/skill/by-name/imported-skill");
+    const read = await context.app.request("/api/resources/skill/by-name/imported-skill", { headers: { cookie: reader.cookie } });
     expect(((await read.json()) as ApiSkill).source).toBe("https://github.com/org-quicko/skillset");
 
-    const list = await context.app.request("/api/resources?q=imported-skill");
+    const list = await context.app.request("/api/resources?q=imported-skill", { headers: { cookie: reader.cookie } });
     expect(((await list.json()) as ApiPage).items[0]?.source).toBe("https://github.com/org-quicko/skillset");
   });
 
   it("reads a Skill published straight to the Registry as the Registry's own domain, reversed", async () => {
     await publish(context, writer, "uploaded-skill", { description: "Came off a disk.", body: "Body.\n" });
 
-    const read = await context.app.request("/api/resources/skill/by-name/uploaded-skill");
+    const read = await context.app.request("/api/resources/skill/by-name/uploaded-skill", { headers: { cookie: reader.cookie } });
     // TEST_PUBLIC_URL is http://localhost, whose single label reverses to itself.
     expect(((await read.json()) as ApiSkill).source).toBe("localhost");
 
-    const list = await context.app.request("/api/resources?q=uploaded-skill");
+    const list = await context.app.request("/api/resources?q=uploaded-skill", { headers: { cookie: reader.cookie } });
     expect(((await list.json()) as ApiPage).items[0]?.source).toBe("localhost");
   });
 
@@ -324,7 +324,7 @@ describe("Publishing and reading Skills (ticket 03)", () => {
     });
     await publish(context, writer, "moved-skill", { description: "Then from a disk.", body: "Body.\n" });
 
-    const read = await context.app.request("/api/resources/skill/by-name/moved-skill");
+    const read = await context.app.request("/api/resources/skill/by-name/moved-skill", { headers: { cookie: reader.cookie } });
     expect(((await read.json()) as ApiSkill).source).toBe("localhost");
   });
 
@@ -588,22 +588,11 @@ describe("Publishing and reading Skills (ticket 03)", () => {
     expect(skill.tags.map((tag) => tag.name).sort()).toEqual(["example", "testing"]);
   });
 
-  it("returns 404 for a Skill that does not exist, and serves reads without a session", async () => {
+  it("returns 404 for a Skill that does not exist", async () => {
     const missing = await context.app.request(`/api/resources/${crypto.randomUUID()}`, {
       headers: { cookie: reader.cookie },
     });
     expect(missing.status).toBe(404);
-
-    const published = await publish(context, writer, "anonymous-read-attempt", {
-      description: "Read without a session.",
-      body: "Body.\n",
-    });
-    const { skill: publishedSkill } = (await published.json()) as ApiPublished;
-
-    // Reads need no session or Token (ADR-0013).
-    const anonymous = await context.app.request(`/api/resources/${publishedSkill.id}`);
-    expect(anonymous.status).toBe(200);
-    expect(((await anonymous.json()) as ApiSkill).name).toBe("anonymous-read-attempt");
   });
 
   it("returns 404 for a malformed id", async () => {
@@ -637,20 +626,11 @@ describe("Publishing and reading Skills (ticket 03)", () => {
     expect(((await res.json()) as ApiSkill).name).toBe("in");
   });
 
-  it("returns 404 for a name that does not exist, and serves reads without a session", async () => {
+  it("returns 404 for a name that does not exist", async () => {
     const missing = await context.app.request("/api/resources/skill/by-name/no-such-skill", {
       headers: { cookie: reader.cookie },
     });
     expect(missing.status).toBe(404);
-
-    await publish(context, writer, "by-name-anonymous-attempt", {
-      description: "Read without a session.",
-      body: "Body.\n",
-    });
-    // The path `skillset install` takes with no Token configured (ADR-0013).
-    const anonymous = await context.app.request("/api/resources/skill/by-name/by-name-anonymous-attempt");
-    expect(anonymous.status).toBe(200);
-    expect(((await anonymous.json()) as ApiSkill).name).toBe("by-name-anonymous-attempt");
   });
 
   it("keeps attribution after the publishing User is removed", async () => {
@@ -803,17 +783,12 @@ describe("Listing Skills (ticket 03)", () => {
     expect(badSortOrder.status).toBe(400);
     expect(((await badSortOrder.json()) as ApiError).error.field).toBe("sort_order");
   });
-
-  it("lists without a session", async () => {
-    // Zero-friction browsing is the point of ADR-0013; only writes stay gated.
-    const res = await context.app.request("/api/resources");
-    expect(res.status).toBe(200);
-  });
 });
 
 describe("Reading the Skill directory's hero stats (GET /resources/stats)", () => {
   let container: StartedPostgreSqlContainer;
   let context: TestContext;
+  let reader: Session;
 
   beforeAll(async () => {
     const started = await startTestContext();
@@ -829,6 +804,13 @@ describe("Reading the Skill directory's hero stats (GET /resources/stats)", () =
         email: "ada@example.com",
         password: PASSWORD,
       }),
+    });
+    reader = await createUserAndLogIn(context, {
+      first_name: "Margaret",
+      last_name: "Hamilton",
+      email: "margaret@example.com",
+      password: PASSWORD,
+      role: "reader",
     });
   }, 60_000);
 
@@ -878,7 +860,7 @@ describe("Reading the Skill directory's hero stats (GET /resources/stats)", () =
       ]).execute();
     await refreshInstallCounts(context);
 
-    const res = await context.app.request("/api/resources/stats");
+    const res = await context.app.request("/api/resources/stats", { headers: { cookie: reader.cookie } });
     expect(res.status).toBe(200);
     const stats = (await res.json()) as { skills: number; publishers: number; installs: number };
     expect(stats.skills).toBe(2);
@@ -887,7 +869,7 @@ describe("Reading the Skill directory's hero stats (GET /resources/stats)", () =
   });
 
   it("counts only Resources of the Kind that `?kind=` names", async () => {
-    const before = (await (await context.app.request("/api/resources/stats?kind=mcp")).json()) as {
+    const before = (await (await context.app.request("/api/resources/stats?kind=mcp", { headers: { cookie: reader.cookie } })).json()) as {
       skills: number;
     };
     await context.db
@@ -905,21 +887,16 @@ describe("Reading the Skill directory's hero stats (GET /resources/stats)", () =
       })
       .execute();
 
-    const mcp = (await (await context.app.request("/api/resources/stats?kind=mcp")).json()) as {
+    const mcp = (await (await context.app.request("/api/resources/stats?kind=mcp", { headers: { cookie: reader.cookie } })).json()) as {
       skills: number;
       publishers: number;
     };
-    const skills = (await (await context.app.request("/api/resources/stats?kind=skill")).json()) as {
+    const skills = (await (await context.app.request("/api/resources/stats?kind=skill", { headers: { cookie: reader.cookie } })).json()) as {
       skills: number;
     };
-    const all = (await (await context.app.request("/api/resources/stats")).json()) as { skills: number };
+    const all = (await (await context.app.request("/api/resources/stats", { headers: { cookie: reader.cookie } })).json()) as { skills: number };
     expect(mcp.skills).toBe(before.skills + 1);
     expect(all.skills).toBe(skills.skills + mcp.skills);
-  });
-
-  it("is readable without a session, same as every other Skill read (ADR-0013)", async () => {
-    const res = await context.app.request("/api/resources/stats");
-    expect(res.status).toBe(200);
   });
 });
 
@@ -1278,6 +1255,7 @@ describe("Searching Skills (ticket 10)", () => {
 describe("Ranking search results by relevance", () => {
   let container: StartedPostgreSqlContainer;
   let context: TestContext;
+  let reader: Session;
 
   // One term, planted in a different field of each Skill, with `updated_at`
   // running the opposite way to the weighting. Ordering by date alone gives
@@ -1332,6 +1310,13 @@ describe("Ranking search results by relevance", () => {
         updated_at: new Date(base + 120_000),
       },
     ]).execute();
+    reader = await createUserAndLogIn(context, {
+      first_name: "Margaret",
+      last_name: "Hamilton",
+      email: "margaret@example.com",
+      password: PASSWORD,
+      role: "reader",
+    });
   }, 60_000);
 
   afterAll(async () => {
@@ -1339,7 +1324,7 @@ describe("Ranking search results by relevance", () => {
   });
 
   async function search(params: Record<string, string>): Promise<ApiPage> {
-    const res = await context.app.request(`/api/resources?${new URLSearchParams(params).toString()}`);
+    const res = await context.app.request(`/api/resources?${new URLSearchParams(params).toString()}`, { headers: { cookie: reader.cookie } });
     expect(res.status).toBe(200);
     return (await res.json()) as ApiPage;
   }
@@ -1381,6 +1366,7 @@ describe("Ranking search results by relevance", () => {
 describe("Falling back to fuzzy matching (ADR-0040)", () => {
   let container: StartedPostgreSqlContainer;
   let context: TestContext;
+  let reader: Session;
 
   const base = Date.UTC(2026, 4, 1);
 
@@ -1410,6 +1396,13 @@ describe("Falling back to fuzzy matching (ADR-0040)", () => {
       seed("kubernetes-operator", "Writes a Kubernetes operator.", 1),
       seed("changelog-writer", "Drafts a changelog entry.", 2),
     ]).execute();
+    reader = await createUserAndLogIn(context, {
+      first_name: "Margaret",
+      last_name: "Hamilton",
+      email: "margaret@example.com",
+      password: PASSWORD,
+      role: "reader",
+    });
   }, 60_000);
 
   afterAll(async () => {
@@ -1417,7 +1410,7 @@ describe("Falling back to fuzzy matching (ADR-0040)", () => {
   });
 
   async function search(params: Record<string, string>): Promise<ApiPage> {
-    const res = await context.app.request(`/api/resources?${new URLSearchParams(params).toString()}`);
+    const res = await context.app.request(`/api/resources?${new URLSearchParams(params).toString()}`, { headers: { cookie: reader.cookie } });
     expect(res.status).toBe(200);
     return (await res.json()) as ApiPage;
   }
@@ -1463,6 +1456,7 @@ describe("Falling back to fuzzy matching (ADR-0040)", () => {
 describe("Searching by Kind: what each Kind's search matches", () => {
   let container: StartedPostgreSqlContainer;
   let context: TestContext;
+  let reader: Session;
 
   function seed(kind: string, name: string, description: string, body: string) {
     const at = new Date(Date.UTC(2026, 5, 1));
@@ -1490,6 +1484,13 @@ describe("Searching by Kind: what each Kind's search matches", () => {
       seed("mcp", "weather-server", "Forecasts for any city.", "Reads barometer pressure from a station."),
       seed("plugin", "review-suite", "Lints terraform modules.", "Covers kubernetes manifests."),
     ]).execute();
+    reader = await createUserAndLogIn(context, {
+      first_name: "Margaret",
+      last_name: "Hamilton",
+      email: "margaret@example.com",
+      password: PASSWORD,
+      role: "reader",
+    });
   }, 60_000);
 
   afterAll(async () => {
@@ -1497,7 +1498,7 @@ describe("Searching by Kind: what each Kind's search matches", () => {
   });
 
   async function names(params: Record<string, string>): Promise<string[]> {
-    const res = await context.app.request(`/api/resources?${new URLSearchParams(params).toString()}`);
+    const res = await context.app.request(`/api/resources?${new URLSearchParams(params).toString()}`, { headers: { cookie: reader.cookie } });
     expect(res.status).toBe(200);
     return ((await res.json()) as ApiPage).items.map((item) => item.name);
   }
@@ -1661,19 +1662,6 @@ describe("Downloading a Skill's Artifact (ticket 08)", () => {
     expect(events.map((event) => event.source)).toEqual(cases.map((c) => c.expected));
   });
 
-  it("serves an unauthenticated request", async () => {
-    const published = await publish(context, writer, "another-downloadable-skill", {
-      description: "Has an Artifact too.",
-      body: "Body.\n",
-    });
-    const { skill: publishedSkill } = (await published.json()) as ApiPublished;
-    await putArtifact(context, publishedSkill.id, { "SKILL.md": "Body.\n" });
-
-    // What `skillset install` does against a Registry the User never logged in to (ADR-0013).
-    const res = await context.app.request(`/api/resources/${publishedSkill.id}/artifact`);
-    expect(res.status).toBe(200);
-  });
-
   it("returns 404 for a Skill that does not exist", async () => {
     const res = await context.app.request(`/api/resources/${crypto.randomUUID()}/artifact`, {
       headers: { cookie: reader.cookie },
@@ -1749,14 +1737,14 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
     return skill.id;
   }
 
-  it("lists every stored file with its size, SKILL.md first, unauthenticated", async () => {
+  it("lists every stored file with its size, SKILL.md first", async () => {
     const id = await publishWithFiles("listable-skill", {
       "SKILL.md": "Body.\n",
       "references/style.md": "Style",
       "scripts/run.sh": "echo hi",
     });
 
-    const res = await context.app.request(`/api/resources/${id}/files`);
+    const res = await context.app.request(`/api/resources/${id}/files`, { headers: { cookie: writer.cookie } });
     expect(res.status).toBe(200);
 
     const body = (await res.json()) as ApiManifest;
@@ -1782,7 +1770,7 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
     const { skill } = (await res.json()) as ApiPublished;
     await putArtifact(context, skill.id, { "SKILL.md": "Body.\n" });
 
-    const listed = await context.app.request(`/api/resources/${skill.id}/files`);
+    const listed = await context.app.request(`/api/resources/${skill.id}/files`, { headers: { cookie: writer.cookie } });
     const body = (await listed.json()) as ApiManifest;
     expect(body.files.map((file) => file.path)).toEqual(["SKILL.md"]);
   });
@@ -1791,7 +1779,7 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
     const res = await publish(context, writer, "unlisted-skill", { description: "No bytes.", body: "Body.\n" });
     const { skill } = (await res.json()) as ApiPublished;
 
-    const listed = await context.app.request(`/api/resources/${skill.id}/files`);
+    const listed = await context.app.request(`/api/resources/${skill.id}/files`, { headers: { cookie: writer.cookie } });
     expect(listed.status).toBe(404);
     expect(((await listed.json()) as ApiError).error.code).toBe("artifact_missing");
   });
@@ -1803,7 +1791,7 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
       "scripts/run.sh": "echo hi",
     });
 
-    const markdown = await context.app.request(`/api/resources/${id}/files/references/style.md`);
+    const markdown = await context.app.request(`/api/resources/${id}/files/references/style.md`, { headers: { cookie: writer.cookie } });
     expect(markdown.status).toBe(200);
     expect(markdown.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
     expect(markdown.headers.get("x-content-type-options")).toBe("nosniff");
@@ -1811,7 +1799,7 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
 
     // The nested path is one file, not two path segments — the route has to
     // let the parameter swallow the slash.
-    const script = await context.app.request(`/api/resources/${id}/files/scripts/run.sh`);
+    const script = await context.app.request(`/api/resources/${id}/files/scripts/run.sh`, { headers: { cookie: writer.cookie } });
     expect(script.status).toBe(200);
     expect(script.headers.get("content-type")).toBe("text/x-shellscript; charset=utf-8");
   });
@@ -1819,7 +1807,7 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
   it("404s a path the Artifact does not hold", async () => {
     const id = await publishWithFiles("sparse-skill", { "SKILL.md": "Body.\n" });
 
-    const res = await context.app.request(`/api/resources/${id}/files/references/missing.md`);
+    const res = await context.app.request(`/api/resources/${id}/files/references/missing.md`, { headers: { cookie: writer.cookie } });
     expect(res.status).toBe(404);
     expect(((await res.json()) as ApiError).error.code).toBe("not_found");
   });
@@ -1829,7 +1817,7 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
 
     // Sent pre-encoded so the traversal survives the router and reaches the
     // service's own check rather than being normalised away in transit.
-    const res = await context.app.request(`/api/resources/${id}/files/..%2F..%2Fresources`);
+    const res = await context.app.request(`/api/resources/${id}/files/..%2F..%2Fresources`, { headers: { cookie: writer.cookie } });
     expect(res.status).toBe(400);
     expect(((await res.json()) as ApiError).error.code).toBe("entry_path_traversal");
   });
@@ -1849,7 +1837,7 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
 
     // Deleted when the upload URLs were issued, not after the upload — a
     // republish that drops a file must not leave it servable in between.
-    const listed = await context.app.request(`/api/resources/${id}/files`);
+    const listed = await context.app.request(`/api/resources/${id}/files`, { headers: { cookie: writer.cookie } });
     const body = (await listed.json()) as ApiManifest;
     expect(body.files.map((file) => file.path)).toEqual(["SKILL.md"]);
     expect(await context.storage.exists(`resources/${id}/references/gone.md`)).toBe(false);
@@ -1927,7 +1915,7 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
     const id = await publishWithFiles("sandboxed-skill", files);
 
     for (const path of Object.keys(files)) {
-      const res = await context.app.request(`/api/resources/${id}/files/${path}`);
+      const res = await context.app.request(`/api/resources/${id}/files/${path}`, { headers: { cookie: writer.cookie } });
       expect(res.status).toBe(200);
       expect(res.headers.get("content-security-policy")).toBe(SANDBOX_CSP);
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
@@ -1940,14 +1928,14 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
       "payload.xml": "<html xmlns=\"http://www.w3.org/1999/xhtml\"/>",
     });
 
-    const res = await context.app.request(`/api/resources/${id}/files/payload.xml`);
+    const res = await context.app.request(`/api/resources/${id}/files/payload.xml`, { headers: { cookie: writer.cookie } });
     expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
   });
 
   it("exempts only PDF, which the browser's own sandboxed viewer renders", async () => {
     const id = await publishWithFiles("pdf-skill", { "SKILL.md": "Body.\n", "guide.pdf": "%PDF-1.4\n" });
 
-    const res = await context.app.request(`/api/resources/${id}/files/guide.pdf`);
+    const res = await context.app.request(`/api/resources/${id}/files/guide.pdf`, { headers: { cookie: writer.cookie } });
     expect(res.headers.get("content-type")).toBe("application/pdf");
     expect(res.headers.get("content-security-policy")).toBeNull();
   });
@@ -1964,7 +1952,7 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
       new Uint8Array(ARTIFACT_MAX_UNCOMPRESSED_BYTES + 1),
     );
 
-    const res = await context.app.request(`/api/resources/${id}/files/huge.bin`);
+    const res = await context.app.request(`/api/resources/${id}/files/huge.bin`, { headers: { cookie: writer.cookie } });
     expect(res.status).toBe(413);
     expect(((await res.json()) as ApiError).error.code).toBe("artifact_too_large");
   });
@@ -1976,7 +1964,7 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
       new Uint8Array(ARTIFACT_MAX_UNCOMPRESSED_BYTES + 1),
     );
 
-    const res = await context.app.request(`/api/resources/${id}/artifact`);
+    const res = await context.app.request(`/api/resources/${id}/artifact`, { headers: { cookie: writer.cookie } });
     expect(res.status).toBe(413);
     expect(((await res.json()) as ApiError).error.code).toBe("artifact_too_large");
 
@@ -1992,8 +1980,8 @@ describe("Browsing an Artifact's files (ADR-0032)", () => {
   it("reads a file without recording an Install", async () => {
     const id = await publishWithFiles("previewed-skill", { "SKILL.md": "Body.\n" });
 
-    await context.app.request(`/api/resources/${id}/files`);
-    await context.app.request(`/api/resources/${id}/files/SKILL.md`);
+    await context.app.request(`/api/resources/${id}/files`, { headers: { cookie: writer.cookie } });
+    await context.app.request(`/api/resources/${id}/files/SKILL.md`, { headers: { cookie: writer.cookie } });
 
     // Previewing is not obtaining (ADR-0028) — only the zip download counts.
     const events = await context.db
@@ -2172,10 +2160,10 @@ describe("Namespaces (ADR-0042)", () => {
   it("names a Skill published here after this Registry, on the detail and the list alike", async () => {
     await publish(context, writer, "house-style", { description: "Ours.", body: "Body." });
 
-    const read = await context.app.request("/api/resources/skill/by-name/house-style");
+    const read = await context.app.request("/api/resources/skill/by-name/house-style", { headers: { cookie: writer.cookie } });
     expect(((await read.json()) as ApiSkill).namespace).toBe(TEST_NAMESPACE);
 
-    const list = await context.app.request("/api/resources?q=house-style");
+    const list = await context.app.request("/api/resources?q=house-style", { headers: { cookie: writer.cookie } });
     expect(((await list.json()) as ApiPage).items[0]?.namespace).toBe(TEST_NAMESPACE);
   });
 
@@ -2192,7 +2180,7 @@ describe("Namespaces (ADR-0042)", () => {
   it("reads an Imported Skill by its bare name while nothing else shares it", async () => {
     await publish(context, writer, "solo", { description: "Theirs.", body: "Body.", source: ANTHROPIC });
 
-    const read = await context.app.request("/api/resources/skill/by-name/solo");
+    const read = await context.app.request("/api/resources/skill/by-name/solo", { headers: { cookie: writer.cookie } });
     expect(read.status).toBe(200);
     expect(((await read.json()) as ApiSkill).namespace).toBe("anthropics/skills");
   });
@@ -2204,7 +2192,7 @@ describe("Namespaces (ADR-0042)", () => {
     const rows = await context.db.selectFrom("resources").selectAll().where("name", "=", "pdf").execute();
     expect(rows.length).toBe(2);
 
-    const theirs = await context.app.request("/api/resources/skill/by-name/pdf?namespace=obra/superpowers");
+    const theirs = await context.app.request("/api/resources/skill/by-name/pdf?namespace=obra/superpowers", { headers: { cookie: writer.cookie } });
     expect(theirs.status).toBe(200);
     expect(((await theirs.json()) as ApiSkill).description).toBe("B.");
   });
@@ -2213,7 +2201,7 @@ describe("Namespaces (ADR-0042)", () => {
     await publish(context, writer, "review", { description: "Ours.", body: "Body." });
     await publish(context, writer, "review", { description: "Theirs.", body: "Body.", source: ANTHROPIC });
 
-    const read = await context.app.request("/api/resources/skill/by-name/review");
+    const read = await context.app.request("/api/resources/skill/by-name/review", { headers: { cookie: writer.cookie } });
     expect(read.status).toBe(200);
     const skill = (await read.json()) as ApiSkill;
     expect(skill.namespace).toBe(TEST_NAMESPACE);
@@ -2224,7 +2212,7 @@ describe("Namespaces (ADR-0042)", () => {
     await publish(context, writer, "tied", { description: "A.", body: "Body.", source: ANTHROPIC });
     await publish(context, writer, "tied", { description: "B.", body: "Body.", source: OBRA });
 
-    const read = await context.app.request("/api/resources/skill/by-name/tied");
+    const read = await context.app.request("/api/resources/skill/by-name/tied", { headers: { cookie: writer.cookie } });
     expect(read.status).toBe(409);
     const body = (await read.json()) as ApiError;
     expect(body.error.code).toBe("ambiguous_name");
@@ -2355,9 +2343,7 @@ describe("Publishing and editing MCP servers", () => {
       ...PACKAGE,
     })).json()) as { resource: ApiMcp }).resource;
 
-    const res = await context.app.request(
-      `/mcp-servers/${encodeURIComponent("acme/readme-weather")}/README.md?namespace=${encodeURIComponent(created.namespace)}`,
-    );
+    const res = await context.app.request(`/mcp-servers/${encodeURIComponent("acme/readme-weather")}/README.md?namespace=${encodeURIComponent(created.namespace)}`, { headers: { cookie: reader.cookie } });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toStartWith("text/markdown");
     expect(await res.text()).toBe("# Weather\n");
@@ -2365,8 +2351,8 @@ describe("Publishing and editing MCP servers", () => {
 
   it("answers 404 for a server with no README, and for no such server", async () => {
     await publishMcp(writer, "no-readme", { description: "Forecasts.", ...PACKAGE });
-    expect((await context.app.request("/mcp-servers/no-readme/README.md")).status).toBe(404);
-    expect((await context.app.request("/mcp-servers/never-published/README.md")).status).toBe(404);
+    expect((await context.app.request("/mcp-servers/no-readme/README.md", { headers: { cookie: reader.cookie } })).status).toBe(404);
+    expect((await context.app.request("/mcp-servers/never-published/README.md", { headers: { cookie: reader.cookie } })).status).toBe(404);
   });
 
   it("refuses an edit from a reader", async () => {
@@ -2466,12 +2452,12 @@ describe("Publishing and reading Plugins", () => {
     ]);
     expect(published.upload.files.map((f) => f.path)).toEqual([MANIFEST_PATH, "commands/review.md"]);
 
-    const byName = (await (await context.app.request("/api/resources/plugin/by-name/review-suite")).json()) as ApiPlugin;
-    const byId = (await (await context.app.request(`/api/resources/${published.plugin.id}`)).json()) as ApiPlugin;
+    const byName = (await (await context.app.request("/api/resources/plugin/by-name/review-suite", { headers: { cookie: writer.cookie } })).json()) as ApiPlugin;
+    const byId = (await (await context.app.request(`/api/resources/${published.plugin.id}`, { headers: { cookie: writer.cookie } })).json()) as ApiPlugin;
     expect(byName.id).toBe(published.plugin.id);
     expect(byId.kind).toBe("plugin");
 
-    const list = (await (await context.app.request("/api/resources?kind=plugin")).json()) as ApiPage;
+    const list = (await (await context.app.request("/api/resources?kind=plugin", { headers: { cookie: writer.cookie } })).json()) as ApiPage;
     expect(list.items.map((item) => item.name)).toContain("review-suite");
   });
 
@@ -2490,7 +2476,7 @@ describe("Publishing and reading Plugins", () => {
 
   it("lists Claude Code Plugins in the marketplace, each as a zip from this Registry with a version that moves on republish", async () => {
     await publishPlugin("market-suite", { version: "2.0.0" });
-    const res = await context.app.request("/.claude-plugin/marketplace.json");
+    const res = await context.app.request("/.claude-plugin/marketplace.json", { headers: { cookie: writer.cookie } });
     expect(res.status).toBe(200);
     const marketplace = (await res.json()) as {
       name: string;

@@ -65,7 +65,7 @@ export class IdentityProvidersService {
   /**
    * The Providers a login page should offer: enabled only, oldest first, and
    * only the fields needed to draw a button. Served unauthenticated
-   * (ADR-0013), and projected in the query rather than filtered afterwards, so
+   * (ADR-0047), and projected in the query rather than filtered afterwards, so
    * a secret cannot reach the response even by mistake.
    */
   async listEnabled(): Promise<PublicIdentityProvider[]> {

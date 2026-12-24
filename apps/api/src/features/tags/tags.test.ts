@@ -246,11 +246,6 @@ describe("Listing the Tag catalog (GET /tags)", () => {
     const { items } = (await res.json()) as { items: ApiTag[] };
     expect(items.map((tag) => tag.name)).toEqual(["apple", "mango", "zebra"]);
   });
-
-  it("is readable without a session, same as the Skill reads (ADR-0013)", async () => {
-    const res = await context.app.request("/api/tags");
-    expect(res.status).toBe(200);
-  });
 });
 
 describe("Renaming a Tag (PATCH /tags/{id})", () => {
@@ -431,7 +426,7 @@ describe("Deleting a Tag (DELETE /tags/{id})", () => {
     const res = await deleteTag(admin, tagId);
     expect(res.status).toBe(204);
 
-    const catalog = await context.app.request("/api/tags");
+    const catalog = await context.app.request("/api/tags", { headers: { cookie: reader.cookie } });
     const { items } = (await catalog.json()) as { items: ApiTag[] };
     expect(items.some((tag) => tag.id === tagId)).toBe(false);
   });
@@ -486,7 +481,7 @@ describe("Deleting a Tag (DELETE /tags/{id})", () => {
     expect(byAnonymous.status).toBe(401);
 
     // Verify tag was not deleted
-    const catalog = await context.app.request("/api/tags");
+    const catalog = await context.app.request("/api/tags", { headers: { cookie: reader.cookie } });
     const { items } = (await catalog.json()) as { items: ApiTag[] };
     expect(items.some((tag) => tag.id === tagId)).toBe(true);
   });

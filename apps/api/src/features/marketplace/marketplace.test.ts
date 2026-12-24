@@ -86,7 +86,7 @@ describe("Marketplace settings (/marketplace/settings)", () => {
     });
 
     const marketplace = (await (
-      await context.app.request("/.claude-plugin/marketplace.json")
+      await context.app.request("/.claude-plugin/marketplace.json", { headers: { cookie: admin } })
     ).json()) as Record<string, unknown>;
     expect(marketplace.name).toBe("skillset");
     expect(marketplace.owner).toEqual({ name: "Skillset" });
@@ -145,7 +145,7 @@ describe("Marketplace settings (/marketplace/settings)", () => {
     });
 
     const marketplace = (await (
-      await context.app.request("/.claude-plugin/marketplace.json")
+      await context.app.request("/.claude-plugin/marketplace.json", { headers: { cookie: admin } })
     ).json()) as Record<string, unknown>;
     expect(marketplace.name).toBe("acme-plugins");
     expect(marketplace.owner).toEqual({ name: "Acme", email: "plugins@acme.com" });

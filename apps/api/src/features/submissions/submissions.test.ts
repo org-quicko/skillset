@@ -88,7 +88,7 @@ describe("Submitting a Resource (PUT /submissions/{kind}/{name})", () => {
   it("does not put the Submission in the catalog", async () => {
     await submitAndUpload(reader);
 
-    const res = await context.app.request("/api/resources/skill/by-name/pdf?namespace=acme%2Fskills");
+    const res = await context.app.request("/api/resources/skill/by-name/pdf?namespace=acme%2Fskills", { headers: { cookie: reader } });
     expect(res.status).toBe(404);
   });
 
@@ -149,7 +149,7 @@ describe("Reviewing Submissions", () => {
     const skill = (await res.json()) as { id: string; namespace: string; source: string; published_by: { email: string } };
     expect(skill).toMatchObject({ namespace: "acme/skills", source: SOURCE, published_by: { email: "reader@example.com" } });
 
-    const files = await context.app.request(`/api/resources/${skill.id}/files`);
+    const files = await context.app.request(`/api/resources/${skill.id}/files`, { headers: { cookie: reader } });
     expect(((await files.json()) as { files: { path: string }[] }).files.map((file) => file.path)).toEqual(["SKILL.md"]);
     expect(await context.storage.list(`submissions/${submission.id}/`)).toEqual([]);
     const list = await context.app.request("/api/submissions", { headers: { cookie: admin } });

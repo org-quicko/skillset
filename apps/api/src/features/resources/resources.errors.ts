@@ -65,7 +65,7 @@ export class ArtifactFileNotFoundError extends AppError {
  * the bytes a publisher uploads match the sizes they declared, and a
  * presigned PUT cannot be signed for a maximum length. Refusing on the way
  * out is what keeps an oversized upload from being turned into unbounded
- * memory use on an unauthenticated read (ISSUE-5).
+ * memory use on a read (ISSUE-5).
  */
 export class ArtifactTooLargeError extends AppError {
   constructor(bytes: number) {

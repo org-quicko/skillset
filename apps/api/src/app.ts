@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { serveStatic } from "hono/bun";
 import { csrf } from "hono/csrf";
+import { createMiddleware } from "hono/factory";
 import { requestId } from "hono/request-id";
 import mcpDiscovery from "../../../resources/mcp.json" with { type: "json" };
 import openapiSpec from "../../../resources/openapi.json" with { type: "json" };
@@ -20,9 +21,10 @@ import { submissionsRoutes } from "./features/submissions/submissions.routes.js"
 import { tagsRoutes } from "./features/tags/tags.routes.js";
 import { usersRoutes } from "./features/users/users.routes.js";
 import { notFound, onError } from "./lib/errors.js";
-import { createRouter } from "./lib/factory.js";
+import { createRouter, type AppEnv } from "./lib/factory.js";
 import type { Logger } from "./lib/logger.js";
 import { trustedOrigins } from "./lib/origins.js";
+import { requireAuth } from "./middleware/auth.js";
 import { clientIp } from "./middleware/client-ip.js";
 import { rateLimit } from "./middleware/rate-limit.js";
 import { requestLog } from "./middleware/request-log.js";
@@ -153,6 +155,10 @@ export type ApiType = ReturnType<typeof createApi>;
  * @returns `Hono`
  *
  * @remarks
+ * The marketplace and an MCP server's README are catalog reads outside `/api`,
+ * and need a session or Token like the ones under it (ADR-0047). `/openapi.json`,
+ * `/mcp`, `/mcp.mcpb`, and the web interface's files are public.
+ *
  * `GET /openapi.json` serves `resources/openapi.json` verbatim — that file is the
  * hand-written wire contract, not generated from the routes below, so it and
  * the routes must be kept in sync by hand. `GET /mcp` serves `resources/mcp.json`,
@@ -194,14 +200,21 @@ export function createApp(deps: AppDependencies): Hono {
   // that fallback would otherwise either 404 (an extension it can't find) or
   // swallow into the SPA shell (no extension).
   app.get("/openapi.json", (c) => c.json(openapiSpec));
-  // Claude Code's marketplace for the Registry's Plugins:
-  // `claude plugin marketplace add <PUBLIC_URL>/.claude-plugin/marketplace.json`.
-  app.get(CLAUDE_MARKETPLACE_PATH, async (c) =>
+  // The two catalog reads outside `/api` get what `requireAuth` needs here,
+  // since `createApi`'s own middleware does not reach them.
+  const withServices = createMiddleware<AppEnv>(async (c, next) => {
+    c.set("services", services);
+    await next();
+  });
+  // Claude Code's marketplace for the Registry's Plugins. It needs a Token, so a
+  // User declares it under `extraKnownMarketplaces` with `headers` or a
+  // `headersHelper`; `claude plugin marketplace add` can send neither.
+  app.get(CLAUDE_MARKETPLACE_PATH, withServices, requireAuth(), async (c) =>
     c.json(await services.resources.getClaudeMarketplace(await services.marketplace.getSettings())),
   );
   // An MCP server's README as raw markdown, at its page's URL plus `/README.md`,
   // for an Agent to read without rendering the SPA. `?namespace=` as on the page.
-  app.get("/mcp-servers/:name{.+}/README.md", async (c) => {
+  app.get("/mcp-servers/:name{.+}/README.md", withServices, requireAuth(), async (c) => {
     const mcp = await services.resources.getByName("mcp", c.req.param("name"), c.req.query("namespace"));
     if (mcp.kind !== "mcp" || !mcp.body) return notFound(c);
     return c.body(mcp.body, 200, { "content-type": "text/markdown; charset=utf-8" });

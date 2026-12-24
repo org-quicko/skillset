@@ -57,9 +57,10 @@ function isInstallSource(value: string): value is InstallSource {
  *
  * Sent unconditionally rather than for the types known to be script-capable.
  * That allowlist was the bug behind ISSUE-1: `.xml` was never on it, so an
- * XHTML document uploaded as `x.xml` ran same-origin against an
- * unauthenticated read, and every script-capable type added to `MEDIA_TYPES`
- * later would have had to be remembered here too. The default is now
+ * XHTML document uploaded as `x.xml` ran same-origin, and every
+ * script-capable type added to `MEDIA_TYPES` later would have had to be
+ * remembered here too. These bytes are served under the reader's own session
+ * cookie (ADR-0047), so a script that ran here would act as that reader. The default is now
  * "contained", and only PDF is exempt.
  */
 const ARTIFACT_FILE_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
@@ -83,18 +84,19 @@ function isCspExempt(contentType: string): boolean {
  * deleting, and replacing a Resource's Tags (ADR-0026, ADR-0032).
  *
  * @remarks
- * Reads are unauthenticated and writes are role-gated (ADR-0013). Replacing
+ * Reads need a session or Token of any role, and writes are role-gated
+ * (ADR-0047). Replacing
  * Tags is `writer`, the same bar as publishing: it affects only this Resource,
  * unlike renaming a Tag, which reaches every Resource carrying it.
  */
 export const resourcesRoutes = createRouter()
-  .get("/", validate("query", ResourceDirectoryQuerySchema), async (c) => {
+  .get("/", requireAuth(), validate("query", ResourceDirectoryQuerySchema), async (c) => {
     return c.json(SkillDirectoryPageSchema.parse(await c.var.services.resources.list(c.req.valid("query"))));
   })
   // The catalog's hero stats — narrowed by `?kind=` alone, never by a search
   // term or Tag, unlike `total` on the list above. An unknown Kind counts as
   // no filter rather than a refusal: these are display numbers, not a query.
-  .get("/stats", async (c) => {
+  .get("/stats", requireAuth(), async (c) => {
     const kind = c.req.query("kind");
     const stats = await c.var.services.resources.getStats(kind && isKind(kind) ? kind : undefined);
     return c.json(SkillDirectoryStatsSchema.parse(stats));
@@ -104,14 +106,14 @@ export const resourcesRoutes = createRouter()
   // whole and never split (ADR-0042) — so a path would have to be parsed back
   // apart on a "the last segment is the name" rule that nothing else needs.
   // Omitted means this Registry's own, which `getByName` supplies.
-  .get(`/by-name/:name{.+}`, async (c) => {
+  .get(`/by-name/:name{.+}`, requireAuth(), async (c) => {
     const resource = await c.var.services.resources.getByNameAnyKind(
       c.req.param("name"),
       c.req.query("namespace"),
     );
     return c.json(ResourceDetailSchema.parse(resource));
   })
-  .get(`/${KIND}/by-name/:name{.+}`, async (c) => {
+  .get(`/${KIND}/by-name/:name{.+}`, requireAuth(), async (c) => {
     const resource = await c.var.services.resources.getByName(
       c.req.param("kind"),
       c.req.param("name"),
@@ -119,12 +121,12 @@ export const resourcesRoutes = createRouter()
     );
     return c.json(ResourceDetailSchema.parse(resource));
   })
-  .get(`/${ID}`, resourceId, async (c) => {
+  .get(`/${ID}`, requireAuth(), resourceId, async (c) => {
     const resource = await c.var.services.resources.get(c.req.valid("param").id);
     return c.json(ResourceDetailSchema.parse(resource));
   })
   // Fetched apart from the Resource itself, since most reads never need it.
-  .get(`/${ID}/installs/trend`, resourceId, async (c) => {
+  .get(`/${ID}/installs/trend`, requireAuth(), resourceId, async (c) => {
     const points = await c.var.services.resources.getInstallTrend(c.req.valid("param").id);
     return c.json(SkillInstallTrendSchema.parse({ points }));
   })
@@ -184,7 +186,7 @@ export const resourcesRoutes = createRouter()
     return c.body(null, 204);
   })
   // Not an Install: listing what a Skill holds is not obtaining it (ADR-0028).
-  .get(`/${ID}/files`, resourceId, async (c) => {
+  .get(`/${ID}/files`, requireAuth(), resourceId, async (c) => {
     const files = await c.var.services.resources.listArtifactFiles(c.req.valid("param").id);
     return c.json(ArtifactManifestSchema.parse({ files }));
   })
@@ -194,7 +196,7 @@ export const resourcesRoutes = createRouter()
   // cross-origin to a bucket whose CORS policy is not this app's to assume.
   // `content-type` comes from the path (ADR-0001: the API has never read these
   // bytes), and `nosniff` keeps a browser from guessing a different one.
-  .get(`/${ID}/files/:path{.+}`, resourceId, async (c) => {
+  .get(`/${ID}/files/:path{.+}`, requireAuth(), resourceId, async (c) => {
     const file = await c.var.services.resources.readArtifactFile(c.req.valid("param").id, c.req.param("path"));
     return c.body(file.stream, 200, {
       "content-type": file.contentType,
@@ -205,7 +207,7 @@ export const resourcesRoutes = createRouter()
   })
   // The zip is assembled per request from the stored files (ADR-0032) and
   // records exactly one Install (ADR-0012, ADR-0028).
-  .get(`/${ID}/artifact`, resourceId, async (c) => {
+  .get(`/${ID}/artifact`, requireAuth(), resourceId, async (c) => {
     // `?source=` identifies the caller: the web's Download button sends none,
     // `skillset install` sends `cli`. Anything missing or unrecognised counts as
     // `web` rather than refusing the download, so an old client keeps working.

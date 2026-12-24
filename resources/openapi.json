@@ -3,7 +3,7 @@
   "info": {
     "title": "Skillset API",
     "version": "0.1.0",
-    "description": "A self-hosted Registry for Agent Skills. This is the contract the CLI depends on; the web interface uses the same routes and has no private data path of its own.\n\n**Conventions.** Every JSON key on the wire is snake_case, which means wire keys line up with Postgres column names. TypeScript types, interfaces, and classes are camelCase, so conversion happens once at the boundary in the shared module rather than ad hoc per call site.\n\n**Uploaded Artifact bytes never pass through this API.** An Artifact is stored as its files, one object each; publishing returns one presigned upload target per file, and the caller writes each directly. The API therefore validates the metadata and the file *manifest* a caller claims about a Skill, never the bytes themselves (ADR-0001, ADR-0032). Reads are the other way round: `GET /resources/{id}/artifact` assembles a zip from those files, and `GET /resources/{id}/files/{path}` serves one of them, so Artifact bytes do pass through on the way out."
+    "description": "A self-hosted Registry for Agent Skills. This is the contract the CLI depends on; the web interface uses the same routes and has no private data path of its own.\n\n**Access.** Every read of the catalog needs a session cookie or a Bearer Token, of any role (ADR-0047). Claude Code's marketplace at `/.claude-plugin/marketplace.json` and an MCP server's `/mcp-servers/{name}/README.md`, both outside `/api`, need the same.\n\n**Conventions.** Every JSON key on the wire is snake_case, which means wire keys line up with Postgres column names. TypeScript types, interfaces, and classes are camelCase, so conversion happens once at the boundary in the shared module rather than ad hoc per call site.\n\n**Uploaded Artifact bytes never pass through this API.** An Artifact is stored as its files, one object each; publishing returns one presigned upload target per file, and the caller writes each directly. The API therefore validates the metadata and the file *manifest* a caller claims about a Skill, never the bytes themselves (ADR-0001, ADR-0032). Reads are the other way round: `GET /resources/{id}/artifact` assembles a zip from those files, and `GET /resources/{id}/files/{path}` serves one of them, so Artifact bytes do pass through on the way out."
   },
   "servers": [{ "url": "/api" }],
   "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
@@ -39,7 +39,7 @@
       "get": {
         "tags": ["setup"],
         "summary": "Read first-run setup state",
-        "description": "Tells the web interface whether to show the bootstrap screen or the login screen. Unauthenticated, as the Skill reads are (ADR-0013).",
+        "description": "Tells the web interface whether to show the bootstrap screen or the login screen. Unauthenticated: no User may exist yet.",
         "security": [],
         "responses": {
           "200": {
@@ -142,7 +142,7 @@
       "get": {
         "tags": ["auth"],
         "summary": "List the Identity Providers the login page offers",
-        "description": "Enabled Providers only, and only the fields a login button needs. Unauthenticated, as it must be — it is read by visitors who have no session (ADR-0013). An instance with none configured returns an empty list, and its login page is exactly what it was before.",
+        "description": "Enabled Providers only, and only the fields a login button needs. Unauthenticated, as it must be — it is read by visitors who have no session (ADR-0047). An instance with none configured returns an empty list, and its login page is exactly what it was before.",
         "security": [],
         "responses": {
           "200": {
@@ -486,8 +486,7 @@
       "get": {
         "tags": ["resources"],
         "summary": "List, search, filter, and sort Resources",
-        "description": "Reads from the `resource_directory` view (ticket 23, ADR-0026, docs/data-model.md), not `resources` directly. With `q`, results are full-text matched over name, description, SKILL.md body, and publisher, weighted in that order, and sorted by relevance unless `sort_by` says otherwise (ADR-0039). Without `q`, sorted by last-updated, descending (ADR-0028 — installs are not comparable across Kinds). Stemming does not substring-match, and hyphenated names tokenise per word — both expected, not defects. A term that matches nothing is retried against trigrams, so a typo still finds its Skill (ADR-0040); a term that matches something is never widened this way. Unauthenticated (ADR-0013).",
-        "security": [],
+        "description": "Reads from the `resource_directory` view (ticket 23, ADR-0026, docs/data-model.md), not `resources` directly. With `q`, results are full-text matched over name, description, SKILL.md body, and publisher, weighted in that order, and sorted by relevance unless `sort_by` says otherwise (ADR-0039). Without `q`, sorted by last-updated, descending (ADR-0028 — installs are not comparable across Kinds). Stemming does not substring-match, and hyphenated names tokenise per word — both expected, not defects. A term that matches nothing is retried against trigrams, so a typo still finds its Skill (ADR-0040); a term that matches something is never widened this way.",
         "parameters": [
           {
             "name": "q",
@@ -534,6 +533,7 @@
           { "$ref": "#/components/parameters/Page" }
         ],
         "responses": {
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
           "200": {
             "description": "A page of Resources",
             "content": {
@@ -647,9 +647,9 @@
       "get": {
         "tags": ["resources"],
         "summary": "Read a Resource by (kind, name)",
-        "description": "An exact-name read, for resolving `name` to `id` — the web keeps `/skills/<name>` as its own browser URL and needs this to land a reader there with nothing already cached (a bookmark, a shared link, a refresh). Not full-text search: `GET /resources?q=` ranks by recency and caps at one page, so it cannot guarantee finding an existing Resource by exact name, and Postgres's stopword handling can make it return nothing at all for a name that happens to be one. `kind` not matching a registered Kind reads as \"not found\", the same as a name with no match — this is a read, so nothing here is worth a validation error. Unauthenticated (ADR-0013).",
-        "security": [],
+        "description": "An exact-name read, for resolving `name` to `id` — the web keeps `/skills/<name>` as its own browser URL and needs this to land a reader there with nothing already cached (a bookmark, a shared link, a refresh). Not full-text search: `GET /resources?q=` ranks by recency and caps at one page, so it cannot guarantee finding an existing Resource by exact name, and Postgres's stopword handling can make it return nothing at all for a name that happens to be one. `kind` not matching a registered Kind reads as \"not found\", the same as a name with no match — this is a read, so nothing here is worth a validation error.",
         "responses": {
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
           "200": {
             "description": "The Skill",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Skill" } } }
@@ -662,9 +662,9 @@
       "get": {
         "tags": ["resources"],
         "summary": "Read the catalog's hero stats",
-        "description": "Registry-wide counts: how many Resources exist, how many distinct Publishers have published one, and how many Installs have been recorded in total. Unfiltered — unaffected by any search term, Kind, or Tag selection, unlike `GET /resources`'s `total`. Unauthenticated (ADR-0013).",
-        "security": [],
+        "description": "Registry-wide counts: how many Resources exist, how many distinct Publishers have published one, and how many Installs have been recorded in total. Unfiltered — unaffected by any search term, Kind, or Tag selection, unlike `GET /resources`'s `total`.",
         "responses": {
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
           "200": {
             "description": "The registry-wide counts",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SkillDirectoryStats" } } }
@@ -677,9 +677,9 @@
       "get": {
         "tags": ["resources"],
         "summary": "Read a Resource",
-        "description": "An exact-id read, whatever Kind it is. Does not go through full-text search. The web keeps `/skills/<name>` as its own browser URL and resolves `name` to `id` itself before calling this — see `GET /resources/{kind}/by-name/{name}`. Unauthenticated (ADR-0013).",
-        "security": [],
+        "description": "An exact-id read, whatever Kind it is. Does not go through full-text search. The web keeps `/skills/<name>` as its own browser URL and resolves `name` to `id` itself before calling this — see `GET /resources/{kind}/by-name/{name}`.",
         "responses": {
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
           "200": {
             "description": "The Skill",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Skill" } } }
@@ -707,9 +707,9 @@
       "get": {
         "tags": ["resources"],
         "summary": "Download a Resource's Artifact as a zip",
-        "description": "Assembles the Resource's stored files into a zip and returns it as an attachment named after the Resource. An Artifact is stored as its files, one object each, so this archive is built per request and cached nowhere (ADR-0032). Unauthenticated — anyone who can reach the Registry may retrieve an Artifact (ADR-0013). Records exactly one Install, and only once every file is in hand, so a failure never inflates the count; `installs` elsewhere reflects the last periodic refresh rather than this request's own Install (ADR-0012).\n\nThere is no `Accept: application/json` representation any more. It existed to hand back a presigned storage URL alongside the Resource, for a caller that needed to know the request had succeeded before navigating there; with the bytes served here, there is no such URL.",
-        "security": [],
+        "description": "Assembles the Resource's stored files into a zip and returns it as an attachment named after the Resource. An Artifact is stored as its files, one object each, so this archive is built per request and cached nowhere (ADR-0032). Records exactly one Install, and only once every file is in hand, so a failure never inflates the count; `installs` elsewhere reflects the last periodic refresh rather than this request's own Install (ADR-0012).\n\nThere is no `Accept: application/json` representation any more. It existed to hand back a presigned storage URL alongside the Resource, for a caller that needed to know the request had succeeded before navigating there; with the bytes served here, there is no such URL.",
         "responses": {
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
           "200": {
             "description": "The Artifact, as a zip",
             "headers": {
@@ -732,9 +732,9 @@
       "get": {
         "tags": ["resources"],
         "summary": "List an Artifact's files",
-        "description": "Every file the Resource's Artifact holds, with its size, `SKILL.md` first — what the interface's file browser is built on. Read from object storage rather than from the manifest the publisher declared, so it reports what a reader will actually get: the two agree once an upload has finished and disagree while one is in flight (ADR-0032). Unauthenticated (ADR-0013), and not an Install: listing what a Skill contains is not obtaining it (ADR-0028).",
-        "security": [],
+        "description": "Every file the Resource's Artifact holds, with its size, `SKILL.md` first — what the interface's file browser is built on. Read from object storage rather than from the manifest the publisher declared, so it reports what a reader will actually get: the two agree once an upload has finished and disagree while one is in flight (ADR-0032). Not an Install: listing what a Skill contains is not obtaining it (ADR-0028).",
         "responses": {
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
           "200": {
             "description": "The Artifact's files",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ArtifactManifest" } } }
@@ -761,9 +761,9 @@
       "get": {
         "tags": ["resources"],
         "summary": "Read one file of an Artifact",
-        "description": "The file's bytes, with a `content-type` derived from its path — the API has never read these bytes and has no sniffed type to prefer (ADR-0001). Served here rather than redirected to object storage so the interface's preview can read it with `fetch` without depending on a bucket's CORS policy.\n\nEvery response carries `X-Content-Type-Options: nosniff`, since the type is guessed from the path and a browser must not be allowed to guess differently. An HTML or SVG file — the two types a publisher can upload that a browser executes — additionally carries a `Content-Security-Policy` forbidding scripts, plugins and external fetches, and sandboxing the result. Unauthenticated (ADR-0013), and not an Install: previewing a file is not obtaining the Resource (ADR-0028).",
-        "security": [],
+        "description": "The file's bytes, with a `content-type` derived from its path — the API has never read these bytes and has no sniffed type to prefer (ADR-0001). Served here rather than redirected to object storage so the interface's preview can read it with `fetch` without depending on a bucket's CORS policy.\n\nEvery response carries `X-Content-Type-Options: nosniff`, since the type is guessed from the path and a browser must not be allowed to guess differently. An HTML or SVG file — the two types a publisher can upload that a browser executes — additionally carries a `Content-Security-Policy` forbidding scripts, plugins and external fetches, and sandboxing the result. Not an Install: previewing a file is not obtaining the Resource (ADR-0028).",
         "responses": {
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
           "200": {
             "description": "The file's bytes",
             "content": { "*/*": { "schema": { "type": "string", "format": "binary" } } }
@@ -832,9 +832,9 @@
       "get": {
         "tags": ["tags"],
         "summary": "List the Tag catalog",
-        "description": "Every Tag in the Registry, alphabetical by name — registry-wide, not scoped to any one Skill (ADR-0011). What a tag editor's autocomplete filters against. Unauthenticated (ADR-0013).",
-        "security": [],
+        "description": "Every Tag in the Registry, alphabetical by name — registry-wide, not scoped to any one Skill (ADR-0011). What a tag editor's autocomplete filters against.",
         "responses": {
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
           "200": {
             "description": "The whole Tag catalog",
             "content": {
