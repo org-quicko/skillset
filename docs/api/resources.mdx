@@ -4,23 +4,23 @@ sidebarTitle: "Resources"
 description: "All /api/resources endpoints for listing, fetching, publishing, tagging, deleting Resources, and downloading Skill Artifacts from the Skillset catalog."
 ---
 
-The Resources API is the core of the Skillset catalog. It covers everything from browsing the public list of Skills to publishing a new version and downloading the Artifact zip. Catalog reads (list, fetch, file access, artifact download) require no authentication; writes and deletes are role-gated.
+The Resources API is the core of the Skillset catalog. It covers everything from browsing the list of Skills to publishing a new version and downloading the Artifact zip. Catalog reads (list, fetch, file access, artifact download) require a session or a Token of any role; writes and deletes are role-gated.
 
 ## Endpoints at a glance
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/api/resources` | None | List and search the catalog |
-| GET | `/api/resources/stats` | None | Catalog hero counts |
-| GET | `/api/resources/:kind/by-name/:name` | None | Fetch a Resource by Kind and name |
-| GET | `/api/resources/:id` | None | Fetch a Resource by id |
-| GET | `/api/resources/:id/installs/trend` | None | Daily install trend |
+| GET | `/api/resources` | Reader+ | List and search the catalog |
+| GET | `/api/resources/stats` | Reader+ | Catalog hero counts |
+| GET | `/api/resources/:kind/by-name/:name` | Reader+ | Fetch a Resource by Kind and name |
+| GET | `/api/resources/:id` | Reader+ | Fetch a Resource by id |
+| GET | `/api/resources/:id/installs/trend` | Reader+ | Daily install trend |
 | PUT | `/api/resources/:kind/:name` | Writer+ | Publish a Resource |
 | PUT | `/api/resources/:id/tags` | Writer+ | Replace a Resource's Tags |
 | DELETE | `/api/resources/:id` | Admin+ | Delete a Resource |
-| GET | `/api/resources/:id/files` | None | List Artifact files |
-| GET | `/api/resources/:id/files/:path` | None | Read one Artifact file |
-| GET | `/api/resources/:id/artifact` | None | Download the Artifact zip |
+| GET | `/api/resources/:id/files` | Reader+ | List Artifact files |
+| GET | `/api/resources/:id/files/:path` | Reader+ | Read one Artifact file |
+| GET | `/api/resources/:id/artifact` | Reader+ | Download the Artifact zip |
 
 ---
 
@@ -30,7 +30,7 @@ The Resources API is the core of the Skillset catalog. It covers everything from
 GET /api/resources
 ```
 
-Returns a paginated, optionally filtered and sorted directory of all Resources. No authentication required — any anonymous client can browse the catalog.
+Returns a paginated, optionally filtered and sorted directory of all Resources.
 
 ### Query parameters
 
@@ -82,7 +82,8 @@ Returns a paginated, optionally filtered and sorted directory of all Resources. 
 <ResponseField name="total" type="integer">Total matching Resources across all pages.</ResponseField>
 
 ```bash
-curl https://registry.example.com/api/resources?q=typescript&tag_id=018f1234-abcd-7000-8000-000000000001&page=1&page_size=10
+curl "https://registry.example.com/api/resources?q=typescript&tag_id=018f1234-abcd-7000-8000-000000000001&page=1&page_size=10" \
+  -H "Authorization: Bearer <token>"
 ```
 
 ---
@@ -102,7 +103,8 @@ Returns unfiltered, registry-wide counts. These are the numbers shown in the cat
 <ResponseField name="installs" type="integer">Total install count across all Skills (periodically refreshed).</ResponseField>
 
 ```bash
-curl https://registry.example.com/api/resources/stats
+curl https://registry.example.com/api/resources/stats \
+  -H "Authorization: Bearer <token>"
 ```
 
 ---
@@ -139,7 +141,8 @@ Returns the full Resource record (including body) for the given Kind and name.
 | `ambiguous_name` | 409 | The name exists in multiple Namespaces and none is this Registry's own. |
 
 ```bash
-curl "https://registry.example.com/api/resources/skill/by-name/build-react-app?namespace=acme/skills"
+curl "https://registry.example.com/api/resources/skill/by-name/build-react-app?namespace=acme/skills" \
+  -H "Authorization: Bearer <token>"
 ```
 
 ---
@@ -159,7 +162,8 @@ Returns the full Resource record, including the Skill body, by UUID.
 </ParamField>
 
 ```bash
-curl https://registry.example.com/api/resources/018f1234-abcd-7000-8000-000000000001
+curl https://registry.example.com/api/resources/018f1234-abcd-7000-8000-000000000001 \
+  -H "Authorization: Bearer <token>"
 ```
 
 ---
@@ -361,7 +365,7 @@ curl -X DELETE https://registry.example.com/api/resources/018f1234-abcd-7000-800
 GET /api/resources/:id/files
 ```
 
-Returns the manifest of every file stored in the Resource's Artifact — paths and byte sizes, but not content. No authentication required.
+Returns the manifest of every file stored in the Resource's Artifact — paths and byte sizes, but not content.
 
 ### Path parameters
 
@@ -380,7 +384,8 @@ Returns the manifest of every file stored in the Resource's Artifact — paths a
 </ResponseField>
 
 ```bash
-curl https://registry.example.com/api/resources/018f1234-abcd-7000-8000-000000000001/files
+curl https://registry.example.com/api/resources/018f1234-abcd-7000-8000-000000000001/files \
+  -H "Authorization: Bearer <token>"
 ```
 
 ---
@@ -391,7 +396,7 @@ curl https://registry.example.com/api/resources/018f1234-abcd-7000-8000-00000000
 GET /api/resources/:id/files/:path
 ```
 
-Returns the raw bytes of one file from the Resource's Artifact. The `Content-Type` header is derived from the file's extension. No authentication required.
+Returns the raw bytes of one file from the Resource's Artifact. The `Content-Type` header is derived from the file's extension.
 
 <Note>
 Every file (except PDFs) is served with a strict Content-Security-Policy that disables scripts, plugins, and all external fetches. This prevents uploaded HTML, SVG, or XML files from executing against your Registry's origin.
@@ -408,7 +413,8 @@ Every file (except PDFs) is served with a strict Content-Security-Policy that di
 </ParamField>
 
 ```bash
-curl https://registry.example.com/api/resources/018f1234-abcd-7000-8000-000000000001/files/SKILL.md
+curl https://registry.example.com/api/resources/018f1234-abcd-7000-8000-000000000001/files/SKILL.md \
+  -H "Authorization: Bearer <token>"
 ```
 
 ---
@@ -419,7 +425,7 @@ curl https://registry.example.com/api/resources/018f1234-abcd-7000-8000-00000000
 GET /api/resources/:id/artifact
 ```
 
-Assembles the full Artifact on demand as a zip archive and returns it. Records one install event per unique client per day (deduplicated by IP and User-Agent hash). No authentication required.
+Assembles the full Artifact on demand as a zip archive and returns it. Records one install event per unique client per day (deduplicated by IP and User-Agent hash).
 
 ### Path parameters
 
@@ -438,5 +444,6 @@ Returns a `application/zip` stream with `Content-Disposition: attachment; filena
 ```bash
 # CLI install
 curl -o build-react-app.zip \
-  "https://registry.example.com/api/resources/018f1234-abcd-7000-8000-000000000001/artifact?source=cli"
+  "https://registry.example.com/api/resources/018f1234-abcd-7000-8000-000000000001/artifact?source=cli" \
+  -H "Authorization: Bearer <token>"
 ```

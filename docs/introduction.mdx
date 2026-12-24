@@ -10,7 +10,7 @@ Skillset is a self-hosted registry that lets your team publish, discover, and in
 
 Your team publishes Resources from the CLI or the web interface. Developers and agents discover, preview, and install them from either the web interface or the bundled MCP server. Everything runs on your own infrastructure — your Postgres, your object storage, your access rules.
 
-Reading the catalog needs no account at all. Publishing, deleting, and administration are restricted to Users who hold the right role.
+Reading the catalog needs an account, with any role. Publishing, deleting, and administration are restricted to Users who hold the right role.
 
 ## The Three Resource Kinds
 
@@ -39,11 +39,11 @@ Every Resource the Registry holds has a **Kind** — `skill`, `mcp-server`, or `
 
 ## How Access Works
 
-Skillset follows a role hierarchy. Catalog reads — browsing, searching, previewing, downloading — need **no authentication**. Everything that changes the Registry's state requires a User with the right role.
+Skillset follows a role hierarchy. Catalog reads — browsing, searching, previewing, downloading — need a **session or a Token**, of any role. Everything that changes the Registry's state requires a User with the right role.
 
 <CardGroup cols={2}>
   <Card title="Reader" icon="eye">
-    Browse and install Resources. Catalog reads need no account; a Reader account is created automatically on first SSO login.
+    Browse and install Resources. A Reader account is created automatically on first SSO login.
   </Card>
   <Card title="Writer" icon="pen">
     Publish, import, and update Resources. Mint Tokens for CLI access. Grant Connections for Git Provider imports.

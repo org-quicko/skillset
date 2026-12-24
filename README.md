@@ -12,8 +12,8 @@ the bundled MCP server — all under your own infrastructure, with your own acce
 - **Plugins** bundle several of the above (skills, commands, agents, hooks) behind a
   `.claude-plugin/plugin.json` manifest, for an agent to load together.
 
-Reading the catalog needs no account; publishing, deleting, and administration are restricted to
-Users with the right role. See [`GLOSSARY.md`](GLOSSARY.md) for the full domain vocabulary.
+Every read of the catalog needs a signed-in User or a Token, of any role; publishing, deleting,
+and administration are restricted to Users with the right role. See [`GLOSSARY.md`](GLOSSARY.md) for the full domain vocabulary.
 
 Every Resource records a **Source** — the repository URL it was imported from, or this Registry's
 own domain in reverse-DNS notation (`com.quicko.skills`) when it was published straight here. It
@@ -78,7 +78,7 @@ whether or not a Provider is configured: it is the way back in if a client secre
 ## Using it
 
 Once a Registry is running, connect to it from either the `skillset` CLI or the MCP server —
-both talk to the same Registry over its API and need only a URL (and a token for writes).
+both talk to the same Registry over its API and need its URL and a Token.
 
 ### CLI
 
@@ -123,7 +123,8 @@ Run directly with `npx`, or add it to an agent's MCP client config:
   "mcpServers": {
     "skillset": {
       "command": "npx",
-      "args": ["-y", "@in-org-quicko/skillset-mcp", "--registry", "<url>"]
+      "args": ["-y", "@in-org-quicko/skillset-mcp", "--registry", "<url>"],
+      "env": { "SKILLSET_TOKEN": "<token>" }
     }
   }
 }
@@ -131,7 +132,7 @@ Run directly with `npx`, or add it to an agent's MCP client config:
 
 It exposes `search_skills` and `read_skill` for the Registry's catalog, `installed_skills`,
 `update_skills` and `remove_skills` for what this project actually uses, plus `install_skills`
-and `publish_skill` (which needs `--token` / `SKILLSET_TOKEN`), and `search_plugins`, `install_plugin`,
+and `publish_skill`, and `search_plugins`, `install_plugin`,
 `update_plugins`, `search_mcp_servers` and `install_mcp_server` for the Registry's Plugins and MCP Servers. See
 [`apps/mcp/README.md`](apps/mcp/README.md).
 
