@@ -371,10 +371,15 @@ export async function readInstalled(
  * @param scope - Which Scope's lockfile to write.
  * @param registry - The Registry the Skill came from. The one a Skill was
  * last installed from wins, so a lockfile carried between Registries names
- * the one its entries actually came from.
+ * the one its entries actually came from. Empty when no Registry is
+ * configured, which keeps the one already recorded.
  * @param name - The Skill's name, as the Registry reports it.
  * @param entry - What to record.
  * @throws Error when the lockfile cannot be read or written.
+ * @example
+ * ```ts
+ * await recordInstall(ctx, "project", "https://registry.example", "code-review", entry);
+ * ```
  */
 export async function recordInstall(
   ctx: Pick<InstallContext, "cwd" | "homeDir">,
@@ -385,7 +390,11 @@ export async function recordInstall(
 ): Promise<void> {
   const path = resolveLockfilePath(scope, ctx);
   const lockfile = await readLockfile(path, registry);
-  await writeLockfile(path, { ...lockfile, registry, skills: { ...lockfile.skills, [name]: entry } });
+  await writeLockfile(path, {
+    ...lockfile,
+    registry: registry || lockfile.registry,
+    skills: { ...lockfile.skills, [name]: entry },
+  });
 }
 
 /**
