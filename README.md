@@ -121,7 +121,7 @@ Run directly with `npx`, or add it to an agent's MCP client config:
 ```json
 {
   "mcpServers": {
-    "skillset": {
+    "skill-registry": {
       "command": "npx",
       "args": ["-y", "@in-org-quicko/skillset-mcp", "--registry", "<url>"],
       "env": { "SKILLSET_TOKEN": "<token>" }
