@@ -1,8 +1,12 @@
 import { describe, expect, it } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { runLogin } from "../src/commands/login.js";
 import { runSearch } from "../src/commands/search.js";
 import { runWhoami } from "../src/commands/whoami.js";
 import type { SessionDeps } from "../src/session.js";
+import { writeConfig } from "../src/config.js";
 import { toJsonError } from "../src/json.js";
 import { jsonResponse, stubFetch } from "./helpers.js";
 
@@ -70,5 +74,54 @@ describe("a Registry that redirects to another origin", () => {
       await registry.stop(true);
       await elsewhere.stop(true);
     }
+  });
+});
+
+describe.each([
+  ["in the middle", "secret-part\nrest"],
+  ["at the start", "\nsecret-part"],
+])("a Token with a line break %s", (_where, broken) => {
+  async function refusal(run: (configPath: string, fetchImpl: typeof fetch) => Promise<unknown>) {
+    const dir = await mkdtemp(join(tmpdir(), "skillset-token-"));
+    const { fetch: fetchImpl, calls } = stubFetch(rejected);
+    try {
+      const error = await run(join(dir, "config.json"), fetchImpl).then(
+        () => null,
+        (reason: unknown) => toJsonError(reason).error,
+      );
+      return { message: error?.message, calls };
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  it.each([
+    [
+      "the environment",
+      (configPath: string, fetchImpl: typeof fetch) =>
+        runWhoami({
+          fetch: fetchImpl,
+          configPath,
+          env: { SKILLSET_REGISTRY: REGISTRY, SKILLSET_TOKEN: broken },
+        }),
+    ],
+    [
+      "the config file",
+      async (configPath: string, fetchImpl: typeof fetch) => {
+        await writeConfig(configPath, { registry: REGISTRY, token: broken });
+        return runSearch({ fetch: fetchImpl, configPath, env: {} }, {});
+      },
+    ],
+    [
+      "login",
+      (configPath: string, fetchImpl: typeof fetch) =>
+        runLogin({ fetch: fetchImpl, configPath }, { registry: REGISTRY, token: broken }),
+    ],
+  ])("from %s is refused before any request, without being printed", async (_source, run) => {
+    const { message, calls } = await refusal(run);
+
+    expect(message).toContain("cannot be sent");
+    expect(message).not.toContain("secret-part");
+    expect(calls).toEqual([]);
   });
 });

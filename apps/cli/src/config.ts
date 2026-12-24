@@ -1,5 +1,6 @@
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { isSendableToken } from "@in-org-quicko/skillset-installer";
 import { z } from "zod";
 
 /** Stored at rest and, field for field, what env vars can override. */
@@ -92,6 +93,29 @@ export async function writeConfig(configPath: string, config: Config): Promise<v
 }
 
 /**
+ * Refuses a Token that cannot travel in an `authorization` header.
+ *
+ * @remarks
+ * Which values those are, and why they must be stopped first, is {@link isSendableToken}'s.
+ *
+ * @param token - The Token about to be used.
+ * @param registry - The Registry it is for, named in the way to replace it.
+ * @throws Error, without the Token in it, when it holds a line break or another character a
+ * header value cannot carry.
+ * @example
+ * ```ts
+ * assertTokenIsSendable("sk_line\nbreak", "https://registry.example"); // throws
+ * ```
+ */
+export function assertTokenIsSendable(token: string, registry: string): void {
+  if (isSendableToken(token)) return;
+  throw new Error(
+    "The Token holds a line break or another character that cannot be sent. " +
+      `Check SKILLSET_TOKEN, or run \`skillset login --registry ${registry}\` again.`,
+  );
+}
+
+/**
  * Combines the environment and the config file into the credentials a write needs.
  *
  * @param env - The process environment; `SKILLSET_REGISTRY` and `SKILLSET_TOKEN` each win
@@ -99,6 +123,7 @@ export async function writeConfig(configPath: string, config: Config): Promise<v
  * step.
  * @param fileConfig - What {@link readConfig} returned, or `null` when nothing is stored.
  * @returns Both halves, or `null` when either is still missing.
+ * @throws Error when the Token cannot be sent; see {@link assertTokenIsSendable}.
  *
  * @example
  * ```ts
@@ -109,6 +134,7 @@ export async function writeConfig(configPath: string, config: Config): Promise<v
 export function resolveCredentials(env: NodeJS.ProcessEnv, fileConfig: Config | null): Config | null {
   const access = resolveRegistryAccess(env, fileConfig);
   if (!access?.token) return null;
+  assertTokenIsSendable(access.token, access.registry);
   return { registry: access.registry, token: access.token };
 }
 

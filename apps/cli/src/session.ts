@@ -1,4 +1,11 @@
-import { NO_REGISTRY_MESSAGE, NOT_LOGGED_IN_MESSAGE, readConfig, resolveCredentials, resolveRegistryAccess } from "./config.js";
+import {
+  assertTokenIsSendable,
+  NO_REGISTRY_MESSAGE,
+  NOT_LOGGED_IN_MESSAGE,
+  readConfig,
+  resolveCredentials,
+  resolveRegistryAccess,
+} from "./config.js";
 import type { RegistryClient } from "./http.js";
 
 /** What every command past `login` needs to work out where it is talking and as whom. */
@@ -45,5 +52,6 @@ export async function openAuthenticatedClient(deps: SessionDeps): Promise<Regist
 export async function openReadClient(deps: SessionDeps): Promise<RegistryClient> {
   const access = resolveRegistryAccess(deps.env, await readConfig(deps.configPath));
   if (!access) throw new Error(NO_REGISTRY_MESSAGE);
+  if (access.token) assertTokenIsSendable(access.token, access.registry);
   return { fetch: deps.fetch, registry: access.registry, token: access.token };
 }
