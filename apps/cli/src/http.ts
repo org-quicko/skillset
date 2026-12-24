@@ -19,6 +19,23 @@ export class RegistryUnreachableError extends Error {
   }
 }
 
+/** A 401 that followed a redirect off the Registry's origin, where `fetch` does not send the Token. */
+export class RegistryRedirectedError extends ApiError {
+  /**
+   * @param registry - The configured Registry.
+   * @param origin - Where the redirect ended.
+   * @param code - The API's own error code from that response.
+   */
+  constructor(registry: string, origin: string, code: string) {
+    super(
+      401,
+      code,
+      `The Registry at ${registry} redirected to ${origin}, and the Token is not sent to a different origin. ` +
+        `If that is your Registry, run \`skillset login --registry ${origin}\`.`,
+    );
+  }
+}
+
 export interface RegistryClient {
   fetch: typeof fetch;
   registry: string;
@@ -39,6 +56,21 @@ async function send(client: RegistryClient, path: string, init: RequestInit): Pr
     throw new RegistryUnreachableError(client.registry, error);
   }
 
+  if (res.status === 401) {
+    // The Registry's own code survives, so `--json` callers can still branch on it.
+    const { code } = await apiErrorFrom(res);
+    // A response no request produced, such as a test's, has no URL.
+    const origin = res.url ? new URL(res.url).origin : null;
+    if (origin && origin !== new URL(client.registry).origin) {
+      throw new RegistryRedirectedError(client.registry, origin, code);
+    }
+    throw new ApiError(
+      401,
+      code,
+      `The Registry at ${client.registry} rejected your Token (expired or revoked). ` +
+        `Run \`skillset login --registry ${client.registry}\` with a new one, or update SKILLSET_TOKEN.`,
+    );
+  }
   if (!res.ok) throw await apiErrorFrom(res);
   return res;
 }
@@ -55,6 +87,8 @@ async function send(client: RegistryClient, path: string, init: RequestInit): Pr
  * dead network.
  * @throws ApiError when the Registry answered with a non-2xx status, carrying that status
  * and the API's own error code so callers can tell a rejected credential from a refusal.
+ * A 401's message names the Registry and says to run `skillset login`.
+ * @throws RegistryRedirectedError when that 401 came from a different origin, naming it.
  * @throws ZodError when a 2xx body does not match `schema`.
  *
  * @remarks
@@ -94,7 +128,8 @@ export async function registryFetch<T>(
  * @param path - Path under the API, e.g. `/resources/{id}/artifact`.
  * @returns The response body as bytes.
  * @throws RegistryUnreachableError when the request never got an answer.
- * @throws ApiError when the Registry answered with a non-2xx status.
+ * @throws ApiError when the Registry answered with a non-2xx status; for a 401, its message
+ * says to run `skillset login`.
  *
  * @remarks
  * The Registry serves the bytes itself — for an Artifact, a zip it assembles from the

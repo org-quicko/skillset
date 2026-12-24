@@ -1,6 +1,6 @@
 import { UserSchema, type Role } from "@in-org-quicko/skillset-shared";
 import { writeConfig, type Config } from "../config.js";
-import { ApiError, registryFetch, type RegistryClient } from "../http.js";
+import { ApiError, registryFetch, RegistryRedirectedError, type RegistryClient } from "../http.js";
 
 export interface LoginDeps {
   fetch: typeof fetch;
@@ -76,6 +76,7 @@ export interface LoginResult {
  * machine (ISSUE-22) — see `assertTransportIsSafe`.
  * @throws Error saying the Token was rejected when the Registry answers 401 — the config
  * file is left untouched, so a bad Token never displaces a working one.
+ * @throws RegistryRedirectedError when that 401 came from a different origin, naming it.
  * @throws RegistryUnreachableError when the Registry cannot be reached at all, so a wrong
  * URL is never mistaken for a revoked Token (story 44).
  * @throws ApiError for any other refusal from the Registry.
@@ -96,8 +97,10 @@ export async function runLogin(deps: LoginDeps, options: LoginOptions): Promise<
   try {
     user = await registryFetch(client, "/users/me", UserSchema);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      throw new Error("Token rejected — mint a new one from the web interface.");
+    if (error instanceof ApiError && error.status === 401 && !(error instanceof RegistryRedirectedError)) {
+      throw new Error(
+        `Token rejected by ${options.registry} — mint a new one from the web interface and run \`skillset login --registry ${options.registry}\` again.`,
+      );
     }
     throw error;
   }
