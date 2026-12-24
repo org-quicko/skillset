@@ -50,7 +50,7 @@ export const PLUGIN_INSTALL_GUIDES: Record<
   "claude-code": (context) => ({
     steps: [
       {
-        text: "Install the plugin with the Skillset CLI. It adds this Registry's marketplace to Claude Code and runs claude plugin install.",
+        text: "Install the plugin with the Skillset CLI. It adds a local Skillset marketplace to Claude Code and runs claude plugin install.",
         command: cliInstallCommand(context, "claude-code"),
       },
       { text: "Restart Claude Code to load it." },
