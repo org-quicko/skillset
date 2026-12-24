@@ -6,6 +6,7 @@ import { runLogin } from "../src/commands/login.js";
 import { runSearch } from "../src/commands/search.js";
 import { runWhoami } from "../src/commands/whoami.js";
 import type { SessionDeps } from "../src/session.js";
+import { sendToRegistry } from "../src/http.js";
 import { writeConfig } from "../src/config.js";
 import { toJsonError } from "../src/json.js";
 import { jsonResponse, stubFetch } from "./helpers.js";
@@ -39,6 +40,33 @@ describe("a Token the Registry rejects", () => {
     expect(error).toMatchObject({ status: 401, code: "unauthenticated" });
     expect(error?.message).toContain(`skillset login --registry ${REGISTRY}`);
     expect(error?.message).not.toContain(TOKEN);
+  });
+});
+
+describe("a redirect", () => {
+  // Real servers: whether the header follows a redirect is `fetch`'s own behaviour, which a stub cannot show.
+  it("keeps the Token on the Registry's origin and drops it anywhere else", async () => {
+    const elsewhere = Bun.serve({
+      port: 0,
+      fetch: (req) => new Response(req.headers.get("authorization") ?? "none"),
+    });
+    const registry = Bun.serve({
+      port: 0,
+      fetch: (req) => {
+        const { pathname } = new URL(req.url);
+        if (pathname === "/echo") return new Response(req.headers.get("authorization") ?? "none");
+        return Response.redirect(pathname === "/stays" ? "/echo" : elsewhere.url.href, 302);
+      },
+    });
+
+    try {
+      const client = { fetch, registry: registry.url.href, token: TOKEN };
+      expect(await (await sendToRegistry(client, "/stays")).text()).toBe(`Bearer ${TOKEN}`);
+      expect(await (await sendToRegistry(client, "/leaves")).text()).toBe("none");
+    } finally {
+      await registry.stop(true);
+      await elsewhere.stop(true);
+    }
   });
 });
 

@@ -132,6 +132,16 @@ describe("runPluginInstall", () => {
     expect(calls.some((call) => call.url.includes("/artifact"))).toBe(false);
   });
 
+  it("reads the hosted marketplace with the Token", async () => {
+    const { deps, calls } = depsFor(() => plugin(["claude-code"]), {
+      overrides: { env: { SKILLSET_REGISTRY: HOSTED, SKILLSET_TOKEN: "secret" } },
+    });
+    await runPluginInstall(deps, { name: "review-suite" });
+
+    const marketplace = calls.find((call) => call.url.endsWith("/marketplace.json"));
+    expect(marketplace?.init?.headers).toMatchObject({ authorization: "Bearer secret" });
+  });
+
   it("names an Imported Plugin's marketplace entry by its Namespace too", async () => {
     const { deps, ran } = depsFor(() => plugin(["claude-code"], { namespace: "acme/plugins" }));
     await runPluginInstall(deps, { name: "review-suite", namespace: "acme/plugins" });

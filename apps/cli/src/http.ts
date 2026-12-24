@@ -47,11 +47,33 @@ function authHeaders(client: RegistryClient): Record<string, string> {
   return client.token ? { authorization: `Bearer ${client.token}` } : {};
 }
 
-/** The one place a request actually leaves the CLI: URL building, transport failure, and the non-2xx decode, shared by both callers below. */
-async function send(client: RegistryClient, path: string, init: RequestInit): Promise<Response> {
+/**
+ * The one place a request to the Registry leaves the CLI: URL building, the Token, transport
+ * failure, and the non-2xx decode.
+ *
+ * @remarks
+ * The URL is always on the Registry's own origin, so the Token goes nowhere else: `fetch`
+ * itself drops `authorization` when a redirect leaves that origin.
+ *
+ * @param client - Where to send the request and, when there is one, the Token to authenticate with.
+ * @param path - Absolute path on the Registry, e.g. `/api/users/me`.
+ * @param init - Extra `fetch` options; its headers are merged over the Token's.
+ * @returns The 2xx response.
+ * @throws RegistryUnreachableError when the request never got an answer.
+ * @throws ApiError when the Registry answered with a non-2xx status; for a 401, its message
+ * says to run `skillset login`.
+ * @example
+ * ```ts
+ * const res = await sendToRegistry(client, "/.claude-plugin/marketplace.json");
+ * ```
+ */
+export async function sendToRegistry(client: RegistryClient, path: string, init: RequestInit = {}): Promise<Response> {
   let res: Response;
   try {
-    res = await client.fetch(new URL(`/api${path}`, client.registry), init);
+    res = await client.fetch(new URL(path, client.registry), {
+      ...init,
+      headers: { ...authHeaders(client), ...init.headers },
+    });
   } catch (error) {
     throw new RegistryUnreachableError(client.registry, error);
   }
@@ -109,13 +131,9 @@ export async function registryFetch<T>(
   schema: z.ZodType<T> | null,
   init: RequestInit = {},
 ): Promise<T> {
-  const res = await send(client, path, {
+  const res = await sendToRegistry(client, `/api${path}`, {
     ...init,
-    headers: {
-      "content-type": "application/json",
-      ...authHeaders(client),
-      ...init.headers,
-    },
+    headers: { "content-type": "application/json", ...init.headers },
   });
 
   return parseApiResponse(res, schema);
@@ -142,7 +160,7 @@ export async function registryFetch<T>(
  * ```
  */
 export async function downloadBinary(client: RegistryClient, path: string): Promise<Uint8Array> {
-  const res = await send(client, path, { headers: authHeaders(client) });
+  const res = await sendToRegistry(client, `/api${path}`);
   return new Uint8Array(await res.arrayBuffer());
 }
 

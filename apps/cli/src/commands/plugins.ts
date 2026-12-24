@@ -19,7 +19,7 @@ import {
   type RunCommand,
 } from "@in-org-quicko/skillset-installer";
 import { z } from "zod";
-import { downloadBinary, registryFetch, RegistryUnreachableError, type RegistryClient } from "../http.js";
+import { downloadBinary, registryFetch, sendToRegistry, type RegistryClient } from "../http.js";
 import { openReadClient, type SessionDeps } from "../session.js";
 
 export { servesHostedMarketplace, type PluginUpdateOutcome } from "@in-org-quicko/skillset-installer";
@@ -64,14 +64,7 @@ async function fetchPlugin(client: RegistryClient, name: string, namespace: stri
 
 /** The `name` the Registry's hosted Claude Code marketplace goes by, which an Admin can change. */
 async function hostedMarketplaceName(client: RegistryClient): Promise<string> {
-  const url = new URL(CLAUDE_MARKETPLACE_PATH, client.registry);
-  let res: Response;
-  try {
-    res = await client.fetch(url);
-  } catch (error) {
-    throw new RegistryUnreachableError(client.registry, error);
-  }
-  if (!res.ok) throw new Error(`Could not read the Registry's marketplace at ${url.href} (HTTP ${res.status}).`);
+  const res = await sendToRegistry(client, CLAUDE_MARKETPLACE_PATH);
   return z.object({ name: z.string() }).parse(await res.json()).name;
 }
 
