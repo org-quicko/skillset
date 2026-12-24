@@ -1,6 +1,6 @@
 import { ArtifactManifestSchema, SkillSchema, type ArtifactFile, type Skill } from "@in-org-quicko/skillset-shared";
 import { ApiError, registryFetch } from "../http.js";
-import { openReadClient, type SessionDeps } from "../session.js";
+import { openAuthenticatedClient, type SessionDeps } from "../session.js";
 
 export interface InfoOptions {
   name: string;
@@ -22,6 +22,7 @@ export interface InfoReport {
  * to resolve the Registry from.
  * @param options - The Skill's name, and `--files` to list its contents too.
  * @returns The Skill, and its file list when asked for.
+ * @throws Error when not logged in, before any request.
  * @throws ApiError naming `skillset search` when the Registry has no Skill by
  * that name — someone who mistyped needs the catalog, not a bare 404, and the
  * 404's own code is kept so `--json` can still report it as `not_found`.
@@ -43,8 +44,6 @@ export interface InfoReport {
  * declared at publish time, so a partially-uploaded Artifact reads as the
  * short list it really is (ADR-0032).
  *
- * Reads need no Token (ADR-0013).
- *
  * @example
  * ```ts
  * const { skill } = await runInfo(deps, { name: "code-review" });
@@ -52,7 +51,7 @@ export interface InfoReport {
  * ```
  */
 export async function runInfo(deps: SessionDeps, options: InfoOptions): Promise<InfoReport> {
-  const client = await openReadClient(deps);
+  const client = await openAuthenticatedClient(deps);
 
   let skill: Skill;
   try {

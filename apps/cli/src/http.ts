@@ -19,26 +19,71 @@ export class RegistryUnreachableError extends Error {
   }
 }
 
+/** A 401 that followed a redirect off the Registry's origin, where `fetch` does not send the Token. */
+export class RegistryRedirectedError extends ApiError {
+  /**
+   * @param registry - The configured Registry.
+   * @param origin - Where the redirect ended.
+   * @param code - The API's own error code from that response.
+   */
+  constructor(registry: string, origin: string, code: string) {
+    super(
+      401,
+      code,
+      `The Registry at ${registry} redirected to ${origin}, and the Token is not sent to a different origin. ` +
+        `If that is your Registry, run \`skillset login --registry ${origin}\`.`,
+    );
+  }
+}
+
 export interface RegistryClient {
   fetch: typeof fetch;
   registry: string;
-  /** Absent for reads made without a Token (ADR-0013) and for the one call login makes before a Token is confirmed to work. */
-  token?: string;
+  token: string;
 }
 
-function authHeaders(client: RegistryClient): Record<string, string> {
-  return client.token ? { authorization: `Bearer ${client.token}` } : {};
-}
-
-/** The one place a request actually leaves the CLI: URL building, transport failure, and the non-2xx decode, shared by both callers below. */
-async function send(client: RegistryClient, path: string, init: RequestInit): Promise<Response> {
+/**
+ * The one place a request to the Registry leaves the CLI: URL building, the Token, transport
+ * failure, and the non-2xx decode.
+ *
+ * @remarks
+ * The URL is always on the Registry's own origin, so the Token goes nowhere else: `fetch`
+ * itself drops `authorization` when a redirect leaves that origin.
+ *
+ * @param client - Where to send the request and the Token to authenticate with.
+ * @param path - Absolute path on the Registry, e.g. `/api/users/me`.
+ * @param init - Extra `fetch` options; its headers are merged over the Token's.
+ * @returns The 2xx response.
+ * @throws RegistryUnreachableError when the request never got an answer.
+ * @throws ApiError when the Registry answered with a non-2xx status; for a 401, its message
+ * says to run `skillset login`.
+ */
+async function send(client: RegistryClient, path: string, init: RequestInit = {}): Promise<Response> {
   let res: Response;
   try {
-    res = await client.fetch(new URL(`/api${path}`, client.registry), init);
+    res = await client.fetch(new URL(path, client.registry), {
+      ...init,
+      headers: { authorization: `Bearer ${client.token}`, ...init.headers },
+    });
   } catch (error) {
     throw new RegistryUnreachableError(client.registry, error);
   }
 
+  if (res.status === 401) {
+    // The Registry's own code survives, so `--json` callers can still branch on it.
+    const { code } = await apiErrorFrom(res);
+    // A response no request produced, such as a test's, has no URL.
+    const origin = res.url ? new URL(res.url).origin : null;
+    if (origin && origin !== new URL(client.registry).origin) {
+      throw new RegistryRedirectedError(client.registry, origin, code);
+    }
+    throw new ApiError(
+      401,
+      code,
+      `The Registry at ${client.registry} rejected your Token (expired or revoked). ` +
+        `Run \`skillset login --registry ${client.registry}\` with a new one, or update SKILLSET_TOKEN.`,
+    );
+  }
   if (!res.ok) throw await apiErrorFrom(res);
   return res;
 }
@@ -46,7 +91,7 @@ async function send(client: RegistryClient, path: string, init: RequestInit): Pr
 /**
  * Sends one JSON request to the Registry — the single path every CLI call takes.
  *
- * @param client - Where to send the request and, when there is one, the Token to authenticate with.
+ * @param client - Where to send the request and the Token to authenticate with.
  * @param path - Path under the API, e.g. `/users/me` — the `/api` mount prefix is added here.
  * @param schema - Parses the success response; pass `null` for a body-less response (e.g. 204).
  * @param init - Extra `fetch` options; its headers are merged over the defaults.
@@ -55,6 +100,8 @@ async function send(client: RegistryClient, path: string, init: RequestInit): Pr
  * dead network.
  * @throws ApiError when the Registry answered with a non-2xx status, carrying that status
  * and the API's own error code so callers can tell a rejected credential from a refusal.
+ * A 401's message names the Registry and says to run `skillset login`.
+ * @throws RegistryRedirectedError when that 401 came from a different origin, naming it.
  * @throws ZodError when a 2xx body does not match `schema`.
  *
  * @remarks
@@ -75,13 +122,9 @@ export async function registryFetch<T>(
   schema: z.ZodType<T> | null,
   init: RequestInit = {},
 ): Promise<T> {
-  const res = await send(client, path, {
+  const res = await send(client, `/api${path}`, {
     ...init,
-    headers: {
-      "content-type": "application/json",
-      ...authHeaders(client),
-      ...init.headers,
-    },
+    headers: { "content-type": "application/json", ...init.headers },
   });
 
   return parseApiResponse(res, schema);
@@ -90,11 +133,12 @@ export async function registryFetch<T>(
 /**
  * Downloads a binary response — in practice, a Skill's Artifact.
  *
- * @param client - Where to send the request and, when there is one, the Token to authenticate with.
+ * @param client - Where to send the request and the Token to authenticate with.
  * @param path - Path under the API, e.g. `/resources/{id}/artifact`.
  * @returns The response body as bytes.
  * @throws RegistryUnreachableError when the request never got an answer.
- * @throws ApiError when the Registry answered with a non-2xx status.
+ * @throws ApiError when the Registry answered with a non-2xx status; for a 401, its message
+ * says to run `skillset login`.
  *
  * @remarks
  * The Registry serves the bytes itself — for an Artifact, a zip it assembles from the
@@ -107,7 +151,7 @@ export async function registryFetch<T>(
  * ```
  */
 export async function downloadBinary(client: RegistryClient, path: string): Promise<Uint8Array> {
-  const res = await send(client, path, { headers: authHeaders(client) });
+  const res = await send(client, `/api${path}`);
   return new Uint8Array(await res.arrayBuffer());
 }
 

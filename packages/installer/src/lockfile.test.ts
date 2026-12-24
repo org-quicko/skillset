@@ -9,6 +9,7 @@ import {
   LOCKFILE_NAME,
   LOCKFILE_VERSION,
   readLockfile,
+  recordInstall,
   resolveLockfilePath,
   skillStatus,
   writeLockfile,
@@ -204,5 +205,17 @@ describe("skillStatus", () => {
 
   it("cannot read outdated when the Registry was not consulted", () => {
     expect(skillStatus(installed, "sha256:abc", undefined)).toBe("current");
+  });
+});
+
+describe("recordInstall", () => {
+  it("keeps the recorded Registry when an install names none", async () => {
+    const ctx = { cwd: dir, homeDir: dir };
+    await recordInstall(ctx, "project", REGISTRY, "code-review", entry());
+    await recordInstall(ctx, "project", "", "pdf", entry());
+
+    const lock = await readLockfile(join(dir, LOCKFILE_NAME), "");
+    expect(lock.registry).toBe(REGISTRY);
+    expect(Object.keys(lock.skills)).toEqual(["code-review", "pdf"]);
   });
 });

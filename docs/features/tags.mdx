@@ -78,7 +78,7 @@ An `admin` role is required.
 
 ### Listing all Tags
 
-The full Tag catalog is public — no authentication required. The CLI and MCP server fetch it automatically when resolving a name to an id.
+Reading the Tag catalog needs a session or a Token, of any role. The CLI and MCP server fetch it automatically when resolving a name to an id.
 
 ```http
 GET /api/tags
@@ -143,7 +143,7 @@ GET /api/tags
 
 <CardGroup cols={2}>
   <Card title="GET /api/tags" icon="list">
-    Returns the full Tag catalog. Public — no authentication required. Used by the CLI and MCP to resolve names to ids.
+    Returns the full Tag catalog. Needs a session or a Token. Used by the CLI and MCP to resolve names to ids.
   </Card>
   <Card title="PUT /api/resources/{id}/tags" icon="tag">
     Replaces a Resource's full Tag set. Requires `writer` role. Creates new catalog entries for names not yet in the catalog.
@@ -160,8 +160,8 @@ GET /api/tags
 
 | Action | Required role |
 |---|---|
-| Browse the Tag catalog | None (public) |
-| Filter Resources by Tag | None (public) |
+| Browse the Tag catalog | Reader |
+| Filter Resources by Tag | Reader |
 | Attach Tags to a Resource | Writer |
 | Rename a Tag | Admin |
 | Create a new Tag (via attach) | Writer |

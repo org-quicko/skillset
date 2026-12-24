@@ -11,8 +11,8 @@ import { requireAuth, requireRole } from "../../middleware/auth.js";
  * marketplace — its name, owner, and description.
  *
  * @remarks
- * Admin-only. The marketplace itself is public at
- * `/.claude-plugin/marketplace.json` (ADR-0013, ADR-0030).
+ * Admin-only. The marketplace itself, at `/.claude-plugin/marketplace.json`,
+ * is readable by any signed-in User or Token (ADR-0030, ADR-0047).
  */
 export const marketplaceRoutes = createRouter()
   .use(requireAuth(), requireRole("admin"))

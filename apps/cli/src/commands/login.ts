@@ -1,6 +1,6 @@
 import { UserSchema, type Role } from "@in-org-quicko/skillset-shared";
-import { writeConfig, type Config } from "../config.js";
-import { ApiError, registryFetch, type RegistryClient } from "../http.js";
+import { assertTokenIsSendable, writeConfig, type Config } from "../config.js";
+import { ApiError, registryFetch, RegistryRedirectedError, type RegistryClient } from "../http.js";
 
 export interface LoginDeps {
   fetch: typeof fetch;
@@ -74,8 +74,11 @@ export interface LoginResult {
  * @returns The Registry, and the email and role of the User the Token belongs to.
  * @throws Error before contacting anything if the Registry is plain `http` and not on this
  * machine (ISSUE-22) — see `assertTransportIsSafe`.
+ * @throws Error before contacting anything if the Token cannot be sent; see
+ * {@link assertTokenIsSendable}.
  * @throws Error saying the Token was rejected when the Registry answers 401 — the config
  * file is left untouched, so a bad Token never displaces a working one.
+ * @throws RegistryRedirectedError when that 401 came from a different origin, naming it.
  * @throws RegistryUnreachableError when the Registry cannot be reached at all, so a wrong
  * URL is never mistaken for a revoked Token (story 44).
  * @throws ApiError for any other refusal from the Registry.
@@ -89,6 +92,7 @@ export async function runLogin(deps: LoginDeps, options: LoginOptions): Promise<
   // Before the request, not after: the point is that the Token is never sent
   // over that transport at all, not that it is not stored afterwards.
   assertTransportIsSafe(options.registry, options.insecure);
+  assertTokenIsSendable(options.token, options.registry);
 
   const client: RegistryClient = { fetch: deps.fetch, registry: options.registry, token: options.token };
 
@@ -96,8 +100,10 @@ export async function runLogin(deps: LoginDeps, options: LoginOptions): Promise<
   try {
     user = await registryFetch(client, "/users/me", UserSchema);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      throw new Error("Token rejected — mint a new one from the web interface.");
+    if (error instanceof ApiError && error.status === 401 && !(error instanceof RegistryRedirectedError)) {
+      throw new Error(
+        `Token rejected by ${options.registry} — mint a new one from the web interface and run \`skillset login --registry ${options.registry}\` again.`,
+      );
     }
     throw error;
   }

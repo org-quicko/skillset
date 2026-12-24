@@ -419,12 +419,10 @@ export {
 export {
   CLAUDE_LOCAL_MARKETPLACE_NAME,
   CODEX_MARKETPLACE_NAME,
-  installClaudeCodePluginHosted,
   installClaudeCodePluginLocally,
   installCodexPlugin,
   installCursorPlugin,
   runCommand,
-  type ClaudeHostedTarget,
   type CommandResult,
   type PluginInstallContext,
   type PluginInstallMode,
@@ -436,12 +434,10 @@ export {
   installRegistryPlugin,
   PLUGIN_RECORDS_FILE,
   resolveConfigPath,
-  servesHostedMarketplace,
   updateRegistryPlugins,
   type PluginRegistry,
   type PluginUpdateFilter,
   type PluginUpdateOutcome,
-  type PluginVia,
   type RegistryPluginContext,
-  type RegistryPluginInstallReport,
 } from "./registry-plugins.js";
+export { isSendableToken } from "./token.js";

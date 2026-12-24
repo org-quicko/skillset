@@ -48,11 +48,11 @@ export interface TestContext {
  * adapter, per the spec's testing decisions.
  *
  * @param overrides - `AppDependencies` fields a specific test needs to set itself, e.g.
- * `mcpbPath` — a fixture path a test writes, rather than depending on `apps/mcp` having been
- * built. Merged over this function's own defaults.
+ * `mcpbPath` or `webRoot` — a fixture a test writes, rather than depending on another app
+ * having been built. Merged over this function's own defaults.
  */
 export async function startTestContext(
-  overrides: Partial<Pick<AppDependencies, "mcpbPath">> = {},
+  overrides: Partial<Pick<AppDependencies, "mcpbPath" | "webRoot">> = {},
 ): Promise<{
   context: TestContext;
   container: StartedPostgreSqlContainer;

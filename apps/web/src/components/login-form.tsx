@@ -10,7 +10,7 @@ import { useLogin } from "@/hooks/use-auth";
 import { useLoginProviders } from "@/hooks/use-identity-providers";
 import { ApiError } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
-import { LOGIN_PATH } from "@/lib/routes";
+import { loginPath, returnPath } from "@/lib/return-path";
 import { useRouter } from "@/lib/use-router";
 
 /**
@@ -19,14 +19,25 @@ import { useRouter } from "@/lib/use-router";
  * navigation, not a client-side route change, because the provider is a
  * different origin.
  *
+ * @param kind - The provider to sign in with.
+ * @param search - The login page's query string, which names the page to return to.
+ *
  * @remarks
+ * Both callbacks are the login page carrying that page, so a successful login
+ * is sent on from there and a refused one can be retried without losing it.
  * `errorCallbackURL` is what lands a refused or cancelled attempt back on
  * `LOGIN_PATH` with `?error=<code>` instead of Better Auth's own bare error
  * page — without it, `errorURL` in the OAuth state falls back to
  * `{baseURL}/error`, a route this app never renders.
+ *
+ * @example
+ * ```ts
+ * startExternalLogin("google", new URLSearchParams("next=%2Fsettings"));
+ * ```
  */
-function startExternalLogin(kind: string): void {
-  void authClient.signIn.social({ provider: kind, callbackURL: "/", errorCallbackURL: LOGIN_PATH });
+function startExternalLogin(kind: string, search: URLSearchParams): void {
+  const callbackURL = loginPath(returnPath(search, window.location.origin));
+  void authClient.signIn.social({ provider: kind, callbackURL, errorCallbackURL: callbackURL });
 }
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
@@ -53,7 +64,10 @@ export function LoginForm() {
     const error = search.get("error");
     if (error) {
       toast.error(loginRefusalMessage(error));
-      replace(pathname);
+      const rest = new URLSearchParams(search);
+      rest.delete("error");
+      rest.delete("error_description");
+      replace(rest.size > 0 ? `${pathname}?${rest}` : pathname);
     }
   }, [search, pathname, replace]);
 
@@ -135,7 +149,7 @@ export function LoginForm() {
               </div>
               <div className="flex flex-col gap-2.5">
                 {items.map((provider) => (
-                  <ProviderButton key={provider.kind} provider={provider} />
+                  <ProviderButton key={provider.kind} provider={provider} search={search} />
                 ))}
               </div>
             </>
@@ -146,7 +160,7 @@ export function LoginForm() {
   );
 }
 
-function ProviderButton({ provider }: { provider: PublicIdentityProvider }) {
+function ProviderButton({ provider, search }: { provider: PublicIdentityProvider; search: URLSearchParams }) {
   const Icon = PROVIDER_ICONS[provider.kind];
 
   return (
@@ -155,7 +169,7 @@ function ProviderButton({ provider }: { provider: PublicIdentityProvider }) {
       variant="outline"
       size="lg"
       className="h-11 w-full"
-      onClick={() => startExternalLogin(provider.kind)}
+      onClick={() => startExternalLogin(provider.kind, search)}
     >
       <Icon className="size-4" />
       Continue with {provider.display_name}

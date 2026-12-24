@@ -8,7 +8,7 @@ const REGISTRY = "https://registry.example";
 const UPDATED_AT = "2026-09-20T00:00:00.000Z";
 
 function deps(fetchImpl: typeof fetch): SessionDeps {
-  return { fetch: fetchImpl, configPath: "/unused/config.json", env: { SKILLSET_REGISTRY: REGISTRY } };
+  return { fetch: fetchImpl, configPath: "/unused/config.json", env: { SKILLSET_REGISTRY: REGISTRY, SKILLSET_TOKEN: "secret" } };
 }
 
 function entry(overrides: Partial<Record<string, unknown>> = {}) {
@@ -55,14 +55,6 @@ function skill(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 describe("runSearch", () => {
-  it("errors when no Registry is configured, before any network call", async () => {
-    const { fetch: fetchImpl, calls } = stubFetch(() => jsonResponse(200, page([])));
-    await expect(runSearch({ fetch: fetchImpl, configPath: "/nope.json", env: {} }, {})).rejects.toThrow(
-      /No Registry configured/,
-    );
-    expect(calls).toHaveLength(0);
-  });
-
   it("returns each match", async () => {
     const { fetch: fetchImpl } = stubFetch(() => jsonResponse(200, page([entry()])));
 
@@ -146,13 +138,6 @@ describe("runSearch", () => {
     expect(new URL(calls[0]!.url).searchParams.has("sort_by")).toBe(false);
   });
 
-  it("sends no authorization header — reads need none (ADR-0013)", async () => {
-    const { fetch: fetchImpl, calls } = stubFetch(() => jsonResponse(200, page([])));
-
-    await runSearch(deps(fetchImpl), { query: "review" });
-
-    expect(calls[0]!.init?.headers).not.toHaveProperty("authorization");
-  });
 });
 
 describe("runInfo", () => {

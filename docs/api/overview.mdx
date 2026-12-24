@@ -24,21 +24,14 @@ http://localhost:3000/api
 
 <Tabs>
   <Tab title="No auth needed">
-    Catalog reads require **no authentication**. Any anonymous HTTP client can call:
+    Only the routes a caller needs before it has a credential are public:
 
-    - `GET /api/resources` — browse the catalog
-    - `GET /api/resources/stats` — hero counts
-    - `GET /api/resources/:kind/by-name/:name` — fetch a Resource by name
-    - `GET /api/resources/:id` — fetch a Resource by id
-    - `GET /api/resources/:id/installs/trend` — install trend
-    - `GET /api/resources/:id/files` — list Artifact files
-    - `GET /api/resources/:id/files/:path` — read one Artifact file
-    - `GET /api/resources/:id/artifact` — download the zip
-    - `GET /api/tags` — list Tags
-    - `GET /api/auth/providers` — list enabled Identity Providers
+    - `GET /api/health` — liveness
+    - `GET /api/setup`, `POST /api/setup` — first-run setup
+    - `/api/auth/*` — signing in and out, and `GET /api/auth/providers`, the enabled Identity Providers
   </Tab>
   <Tab title="Bearer Token">
-    All write and admin endpoints require a credential. Pass your Token as a Bearer header:
+    Every other endpoint, catalog reads included, requires a credential. Pass your Token as a Bearer header:
 
     ```http
     Authorization: Bearer <token>
@@ -57,7 +50,7 @@ Every authenticated endpoint checks the caller's role before executing:
 
 | Role | Can do |
 |---|---|
-| **Reader** | Browse and install — catalog reads need no auth at all |
+| **Reader** | Browse and install |
 | **Writer** | Publish, import, and manage own Tokens and Connections |
 | **Admin** | Everything a Writer can do, plus manage Users, Tags, Integrations, and Submissions |
 | **Superadmin** | First user; permanent Admin whose account cannot be altered |

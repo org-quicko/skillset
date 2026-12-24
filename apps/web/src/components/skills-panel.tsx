@@ -68,9 +68,14 @@ function searchFromFilters(filters: SkillDirectoryFilters, basePath: string): st
  * The catalog: the section the URL names (Skills, MCP, or Plugins), as its
  * list or as one entry's detail page.
  *
- * @param role - `null` for a signed-out visitor; they can browse and search, but no write action is offered.
+ * @param role - The signed-in User's role, which decides the write actions offered.
+ *
+ * @example
+ * ```tsx
+ * <SkillsPanel role={user.role} />
+ * ```
  */
-export function SkillsPanel({ role }: { role: Role | null }) {
+export function SkillsPanel({ role }: { role: Role }) {
   const { pathname, search, navigate, replace } = useRouter();
   const section = sectionForPath(pathname);
 
@@ -98,8 +103,8 @@ export function SkillsPanel({ role }: { role: Role | null }) {
           // Undefined for a bare `/skills/<name>`, which the Registry resolves
           // rather than refusing (ADR-0042).
           namespace={namespaceFromSearch(search)}
-          canDelete={role !== null && roleMeets(role, "admin")}
-          canEditTags={role !== null && roleMeets(role, "writer")}
+          canDelete={roleMeets(role, "admin")}
+          canEditTags={roleMeets(role, "writer")}
           onBack={() => navigate(section.path)}
           onDeleted={() => navigate(section.path)}
         />

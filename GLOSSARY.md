@@ -102,9 +102,9 @@ transferred, reassigned, or removed.
 _Avoid_: Owner, root, superuser
 
 **Registry**:
-The self-hosted service that holds Resources. Reading a Resource needs no identity; publishing,
-deleting, and administration are restricted to the Users who hold the right role. There is
-one Registry per deployment, serving one team.
+The self-hosted service that holds Resources. Reading a Resource needs a signed-in User or a
+Token, of any role; publishing, deleting, and administration are restricted to the Users who hold
+the right role. There is one Registry per deployment, serving one team.
 _Avoid_: Server, hub, marketplace, repository
 
 **Artifact**:

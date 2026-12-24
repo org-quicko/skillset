@@ -1,5 +1,8 @@
 # MCPB Packaging Is an Additional, Version-Pinned Channel
 
+> **Partly superseded by ADR-0047.** Reads need a Token, so they can no longer be sent without an
+> `authorization` header.
+
 `apps/mcp` can now also be packed into a single `.mcpb` file (`bun run package:mcpb`) — the
 [MCPB](https://github.com/anthropics/mcpb) format a host installs by opening one file, rather than
 by running a command. This is for a host that cannot use ADR-0033's `npx` distribution at all: an

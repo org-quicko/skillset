@@ -232,9 +232,8 @@ interface ArtifactArchive {
 /**
  * `GET /resources/{id}/files/{path}`: one file of an Artifact, ready to serve.
  *
- * Bytes are a stream rather than a buffer: this route is unauthenticated
- * (ADR-0013), so buffering an object of a size nothing bounds would put the
- * API's memory in a publisher's hands (ISSUE-5).
+ * Bytes are a stream rather than a buffer: buffering an object of a size
+ * nothing bounds would put the API's memory in a publisher's hands (ISSUE-5).
  */
 interface ArtifactFileContent {
   path: string;
@@ -566,7 +565,7 @@ export class ResourcesService {
    * Installs have been recorded in total.
    *
    * @remarks
-   * Unauthenticated, like every other read (ADR-0013), and unfiltered —
+   * Unfiltered —
    * unlike `list`'s `total`, nothing here is narrowed by Kind, a search term,
    * or a Tag selection. `publishers` counts distinct `published_by_email`
    * values on `resources` — the snapshot that survives a Publisher's User
@@ -1146,7 +1145,7 @@ export class ResourcesService {
    * downloadable as a zip from this Registry, under the details an Admin set.
    *
    * @remarks
-   * Public, like every read (ADR-0013). Each entry's version adds the last
+   * Read with a session or Token (ADR-0047). Each entry's version adds the last
    * update time to the manifest's own version, because Claude Code keeps a
    * cached archive until the version changes and a republish overwrites in
    * place (ADR-0002). Entry names follow `claudeMarketplaceEntryName`, which
@@ -1348,7 +1347,7 @@ export class ResourcesService {
    * and this reports the second state honestly instead of promising files
    * that are not there yet.
    *
-   * Unauthenticated, like every other read (ADR-0013), and not an Install:
+   * Not an Install:
    * listing what a Skill contains is not obtaining it (ADR-0028).
    *
    * @param id - The Resource's id.
@@ -1379,14 +1378,12 @@ export class ResourcesService {
    * (ADR-0032) — the same rule publishing applies to a declared manifest.
    *
    * The `content-type` comes from the path, since the API has never read
-   * these bytes and has no sniffed type to prefer (ADR-0001). Unauthenticated
-   * (ADR-0013), and not an Install: previewing a file is not obtaining the
-   * Resource (ADR-0028).
+   * these bytes and has no sniffed type to prefer (ADR-0001). Not an Install:
+   * previewing a file is not obtaining the Resource (ADR-0028).
    *
    * The bytes are streamed, and the size storage reports is checked against
-   * what an Artifact may hold before any of them are read: the route is
-   * unauthenticated, and an uploaded file can be larger than its publisher
-   * declared (ADR-0001, ISSUE-5).
+   * what an Artifact may hold before any of them are read: an uploaded file can
+   * be larger than its publisher declared (ADR-0001, ISSUE-5).
    *
    * @param id - The Resource's id.
    * @param rawPath - The file's path within the Artifact, as the caller gave
@@ -1433,7 +1430,7 @@ export class ResourcesService {
    * having exactly one stored representation to keep correct. Bounded by the
    * same 25 MiB of files a publish may declare.
    *
-   * Unauthenticated, like every other read (ADR-0013). Counts as exactly one
+   * Counts as exactly one
    * Install (ADR-0012, ADR-0028), recorded only once every file is in hand so
    * a failure never inflates the count.
    *

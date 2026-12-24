@@ -5,8 +5,8 @@ import { createHash } from "node:crypto";
  * `undefined` when there is nothing to identify it by.
  *
  * @remarks
- * `GET /resources/:id/artifact` is unauthenticated (ADR-0013) and every hit
- * appended an event, so the install count — and the "most installed" sort
+ * Any signed-in User or Token can call `GET /resources/:id/artifact` as often
+ * as they like (ADR-0047), and every hit appended an event, so the install count — and the "most installed" sort
  * built on it — could be run up by anyone with a loop (ISSUE-23). This is
  * what the unique index dedupes on, one Install per client per Resource per
  * day.

@@ -10,6 +10,7 @@ import {
   SkillDirectoryStatsSchema,
   SkillInstallTrendSchema,
   SkillPublishedSchema,
+  UserSchema,
   type McpDetail,
   type McpPublish,
   type Plugin,
@@ -20,7 +21,8 @@ import {
   type ArtifactFileUpload,
 } from "@in-org-quicko/skillset-shared";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch, apiFetchText, apiUrl } from "@/lib/api";
+import { toast } from "sonner";
+import { ApiError, apiErrorMessage, apiFetch, apiFetchText, apiUrl } from "@/lib/api";
 import {
   resourceArtifactFileQueryKey,
   resourceArtifactFilesQueryKey,
@@ -438,6 +440,9 @@ export function useArtifactFile(id: string | undefined, path: string | undefined
  * Downloads a Skill's Artifact as a zip and records the Install.
  *
  * @remarks
+ * A navigation cannot report a refusal, so the session is checked first: an
+ * ended one leads to sign-in rather than to the API's error body.
+ *
  * A plain top-level navigation to `GET /resources/{id}/artifact`, which
  * assembles the zip from the Artifact's stored files and serves it as an
  * attachment (ADR-0032). There is no `fetch` and no presigned URL to
@@ -451,13 +456,22 @@ export function useArtifactFile(id: string | undefined, path: string | undefined
  *
  * @param id - The Skill's id.
  * @param name - The Skill's name, which the detail query is keyed by.
+ * @returns A function that starts the download. A failed session check
+ * starts no download and never rejects.
  * @example
  * downloadArtifact(skill.id, skill.name)
  */
 export function useDownloadSkillArtifact() {
   const queryClient = useQueryClient();
 
-  return (id: string, name: string) => {
+  return async (id: string, name: string) => {
+    try {
+      await apiFetch("/users/me", UserSchema);
+    } catch (error) {
+      // A 401 has already sent the app to sign-in, which says it better than a toast.
+      if (!(error instanceof ApiError) || error.status !== 401) toast.error(apiErrorMessage(error));
+      return;
+    }
     window.location.href = apiUrl(`/resources/${encodeURIComponent(id)}/artifact`);
     queryClient.invalidateQueries({ queryKey: resourceDetailPrefixKey(name) });
     queryClient.invalidateQueries({ queryKey: resourceInstallTrendQueryKey(id) });

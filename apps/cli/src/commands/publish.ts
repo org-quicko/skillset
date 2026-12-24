@@ -67,11 +67,11 @@ export type PublishOutcome =
   | { name: string; status: "failed"; error: string };
 
 /**
- * PUTs a Resource's metadata to `path`, turning the Registry's 401 and 403 into reasons.
+ * PUTs a Resource's metadata to `path`, turning the Registry's 403 into a reason.
  *
  * @throws Error about permissions when the Registry answers 403, so a reader's Token is
- * refused with a reason rather than a generic failure; and about the Token itself on 401.
- * @throws ApiError for any other refusal, and `RegistryUnreachableError` when the Registry
+ * refused with a reason rather than a generic failure.
+ * @throws ApiError for any other refusal (a 401 says to run `skillset login`), and `RegistryUnreachableError` when the Registry
  * cannot be reached.
  */
 async function putResource<T>(client: RegistryClient, path: string, schema: z.ZodType<T>, body: unknown): Promise<T> {
@@ -80,9 +80,6 @@ async function putResource<T>(client: RegistryClient, path: string, schema: z.Zo
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) {
       throw new Error("This Token is not allowed to publish — publishing needs the writer role or higher.");
-    }
-    if (error instanceof ApiError && error.status === 401) {
-      throw new Error("Token rejected — mint a new one from the web interface.");
     }
     throw error;
   }
@@ -214,9 +211,9 @@ async function publishAll(deps: PublishDeps, bundles: readonly SkillBundle[], op
  * @throws Error when publishing more than one Skill needs confirmation and none can be
  * given — no terminal is attached and `--yes` was not passed — or when the User declines.
  * @throws Error about permissions when the Registry answers 403 for a single-Skill publish,
- * so a reader's Token is refused with a reason rather than a generic failure; and about the
- * Token itself on 401. A multi-Skill publish reports the same wording per Skill instead.
- * @throws ApiError for any other refusal, and `RegistryUnreachableError` when neither the
+ * so a reader's Token is refused with a reason rather than a generic failure. A multi-Skill
+ * publish reports the same wording per Skill instead.
+ * @throws ApiError for any other refusal (a 401 says to run `skillset login`), and `RegistryUnreachableError` when neither the
  * Registry nor storage can be reached — again, only for a single-Skill publish.
  *
  * @remarks

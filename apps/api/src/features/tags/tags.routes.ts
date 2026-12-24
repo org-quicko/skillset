@@ -16,8 +16,7 @@ const RenameTagBodySchema = z.object({ name: ruleSchema(validateTagName) });
  * (ADR-0011).
  */
 export const tagsRoutes = createRouter()
-  // Unauthenticated: an anonymous visitor's Tag filter reads it (ADR-0013).
-  .get("/", async (c) => c.json(TagListSchema.parse({ items: await c.var.services.tags.list() })))
+  .get("/", requireAuth(), async (c) => c.json(TagListSchema.parse({ items: await c.var.services.tags.list() })))
   // `admin`, stricter than attaching a Tag: a rename reaches every Resource
   // carrying it (ADR-0011).
   .patch(

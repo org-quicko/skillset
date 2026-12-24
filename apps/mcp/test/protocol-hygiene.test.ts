@@ -21,8 +21,8 @@ function baseConfig(overrides: Partial<McpConfig> = {}): McpConfig {
     scope: "project",
     agentId: undefined,
     logLevel: "warn",
-    token: undefined,
-    tokenSource: "none",
+    token: "secret",
+    tokenSource: "environment",
     ...overrides,
   };
 }

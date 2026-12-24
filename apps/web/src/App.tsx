@@ -8,6 +8,7 @@ import { SettingsPage } from "@/components/settings-page";
 import { SkillsPanel } from "@/components/skills-panel";
 import { Spinner } from "@/components/ui/spinner";
 import { useCurrentUser, useSetupState } from "@/hooks/use-auth";
+import { loginPath, returnPath } from "@/lib/return-path";
 import { LOGIN_PATH } from "@/lib/routes";
 import { useRouter } from "@/lib/use-router";
 
@@ -23,8 +24,8 @@ function CenteredPage({ children }: { children: ReactNode }) {
   return <div className="flex min-h-svh flex-col items-center justify-center gap-4 p-4">{children}</div>;
 }
 
-/** The site chrome every public and signed-in page shares: top nav, content, footer. */
-function SiteShell({ user, children }: { user: User | null; children: ReactNode }) {
+/** The site chrome every signed-in page shares: top nav, content, footer. */
+function SiteShell({ user, children }: { user: User; children: ReactNode }) {
   const { navigate } = useRouter();
   return (
     <div className="flex h-svh flex-col">
@@ -38,21 +39,23 @@ function App() {
   const setup = useSetupState();
   const initialized = setup.data?.initialized ?? false;
   const me = useCurrentUser(setup.isSuccess && initialized);
-  const { pathname, replace } = useRouter();
+  const { pathname, search, replace } = useRouter();
 
   const isSignedOut = setup.isSuccess && initialized && me.isSuccess && !me.data;
   const isSignedIn = setup.isSuccess && initialized && me.isSuccess && !!me.data;
 
-  // A signed-in visitor who lands on /login (e.g. the back button after
-  // logging in) is bounced home; a signed-out visitor who asks for /settings
-  // is sent to sign in. Reads elsewhere need no session (ADR-0013), so there
-  // is no blanket redirect off the rest of the site. `replace`, not
-  // `navigate` — these are corrections, not history the back button steps
-  // through.
+  // Every page needs a session (ADR-0047): a signed-out visitor is sent to
+  // sign in, and once signed in is sent on to the page they asked for. A
+  // session that ends while a page is open arrives here the same way.
+  // `replace`, not `navigate` — these are corrections, not history the back
+  // button steps through.
   useEffect(() => {
-    if (isSignedIn && pathname === LOGIN_PATH) replace("/");
-    else if (isSignedOut && isSettingsPath(pathname)) replace(LOGIN_PATH);
-  }, [isSignedIn, isSignedOut, pathname, replace]);
+    if (isSignedIn && pathname === LOGIN_PATH) replace(returnPath(search, window.location.origin));
+    else if (isSignedOut && pathname !== LOGIN_PATH) {
+      const query = search.toString();
+      replace(loginPath(query ? `${pathname}?${query}` : pathname));
+    }
+  }, [isSignedIn, isSignedOut, pathname, search, replace]);
 
   if (setup.isLoading || me.isLoading)
     return (
@@ -83,20 +86,26 @@ function App() {
     return isSignedIn ? <CenteredPage>{null}</CenteredPage> : <LoginForm />;
   }
 
-  if (isSettingsPath(pathname)) {
-    if (!isSignedIn || !me.data) return <CenteredPage>{null}</CenteredPage>;
+  // Signed out, the effect above is already on its way to the login page.
+  if (!me.data) {
     return (
-      <SiteShell user={me.data}>
-        <div className="mx-auto w-full max-w-[1200px] px-7 pt-6 pb-10">
-          <SettingsPage user={me.data} />
-        </div>
-      </SiteShell>
+      <CenteredPage>
+        {(setup.isError || me.isError) && (
+          <p className="text-sm text-destructive">Could not reach the Registry. Reload the page to try again.</p>
+        )}
+      </CenteredPage>
     );
   }
 
   return (
-    <SiteShell user={me.data ?? null}>
-      <SkillsPanel role={me.data?.role ?? null} />
+    <SiteShell user={me.data}>
+      {isSettingsPath(pathname) ? (
+        <div className="mx-auto w-full max-w-[1200px] px-7 pt-6 pb-10">
+          <SettingsPage user={me.data} />
+        </div>
+      ) : (
+        <SkillsPanel role={me.data.role} />
+      )}
     </SiteShell>
   );
 }

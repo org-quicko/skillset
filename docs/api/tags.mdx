@@ -4,7 +4,7 @@ sidebarTitle: "Tags"
 description: "Endpoints for listing all catalog Tags and renaming a Tag. Tag IDs from this API are used to filter Resources in the catalog search."
 ---
 
-The Tags API exposes the Registry's Tag catalog — the shared set of short labels that Resources can carry for browsing and filtering. Listing all Tags requires no authentication. Renaming a Tag (which affects every Resource currently carrying it) requires Admin role.
+The Tags API exposes the Registry's Tag catalog — the shared set of short labels that Resources can carry for browsing and filtering. Listing all Tags requires a session or a Token of any role. Renaming a Tag (which affects every Resource currently carrying it) requires Admin role.
 
 <Note>
 Attaching or removing Tags from a specific Resource is done through [`PUT /api/resources/:id/tags`](/api/resources#set-resource-tags), not here. This API covers the catalog itself: listing Tags and renaming them.
@@ -14,7 +14,7 @@ Attaching or removing Tags from a specific Resource is done through [`PUT /api/r
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/api/tags` | None | List all Tags |
+| GET | `/api/tags` | Reader+ | List all Tags |
 | PATCH | `/api/tags/:id` | Admin+ | Rename a Tag |
 | DELETE | `/api/tags/:id` | Admin+ | Delete a Tag |
 
@@ -26,7 +26,7 @@ Attaching or removing Tags from a specific Resource is done through [`PUT /api/r
 GET /api/tags
 ```
 
-Returns every Tag in the Registry catalog. No authentication required. The CLI and MCP server call this endpoint to resolve a Tag name to an id before filtering the resource catalog.
+Returns every Tag in the Registry catalog. The CLI and MCP server call this endpoint to resolve a Tag name to an id before filtering the resource catalog.
 
 ### Response fields
 
@@ -43,7 +43,8 @@ Returns every Tag in the Registry catalog. No authentication required. The CLI a
 </ResponseField>
 
 ```bash
-curl https://registry.example.com/api/tags
+curl https://registry.example.com/api/tags \
+  -H "Authorization: Bearer <token>"
 ```
 
 ```json

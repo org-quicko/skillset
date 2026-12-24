@@ -83,7 +83,7 @@ MCP Servers are published through the web interface. Because the payload is a st
     Enter the reverse-DNS name, a description (max 100 chars), and paste your `server.json` payload into the editor. The interface validates the shape before submission.
   </Step>
   <Step title="Save">
-    The MCP Server appears in the catalog immediately, visible to anyone browsing the Registry — no authentication required to read.
+    The MCP Server appears in the catalog immediately, visible to every signed-in User of the Registry.
   </Step>
 </Steps>
 
@@ -137,4 +137,4 @@ skillset search
   `skillset search` always returns **Skills only** — the CLI sends `kind=skill` with every request and does not accept a `--kind` flag. To browse MCP Servers from the command line, call the API endpoint above directly.
 </Note>
 
-The `GET /api/resources?kind=mcp-server` endpoint returns MCP Server entries in the same `SkillDirectoryPage` shape as other Resources. No authentication is required.
+The `GET /api/resources?kind=mcp-server` endpoint returns MCP Server entries in the same `SkillDirectoryPage` shape as other Resources. A session or a Token is required.

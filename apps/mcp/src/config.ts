@@ -34,8 +34,8 @@ export interface McpConfig {
   agentId: AgentId | undefined;
   logLevel: LogLevel;
   /**
-   * The writer's Token, or `undefined` when none was configured. Absent for every tool but
-   * `publish_skill` (ADR-0035) — reads still send no `authorization` header at all (ADR-0013).
+   * The Token every Registry request carries, or `undefined` when none was configured. Without
+   * one the server starts, and each tool that contacts the Registry refuses.
    */
   token: string | undefined;
   /** Where `token` came from — see {@link TokenSource}. */
@@ -82,10 +82,8 @@ function readFlag(argv: readonly string[], flag: string): string | undefined {
  *
  * @remarks
  * `--registry` wins over `SKILLSET_REGISTRY` when both are present, and `--token` wins over
- * `SKILLSET_TOKEN` the same way. Every tool but `publish_skill` still sends no `authorization`
- * header at all (ADR-0013) — a configured Token is read but otherwise ignored unless that one
- * tool is called (ADR-0035 reopens ADR-0033's "holds no credential" specifically for
- * publishing, which needs a writer Token; reads still need none). `--agent` is optional — when
+ * `SKILLSET_TOKEN` the same way. A missing Token is not an error here: the server starts and
+ * lists its tools, and a tool that contacts the Registry says what to set. `--agent` is optional — when
  * omitted, the server detects the Agent (spec, "Detecting the Agent"); the flag only overrides
  * that.
  *

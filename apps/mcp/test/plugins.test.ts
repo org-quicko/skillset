@@ -65,6 +65,7 @@ afterEach(async () => {
 
 function depsFor(serve: () => ReturnType<typeof plugin>) {
   const ran: string[] = [];
+  const installed = new Set<string>();
   const { fetch, calls } = stubFetch((url) => {
     if (url.startsWith(`${REGISTRY}/api/resources/plugin/by-name/review-suite`)) return jsonResponse(200, serve());
     if (url.startsWith(`${REGISTRY}/api/resources/mcp/by-name/`)) return jsonResponse(200, mcpServer);
@@ -77,6 +78,10 @@ function depsFor(serve: () => ReturnType<typeof plugin>) {
     ctx: { cwd: home, env: { SKILLSET_CONFIG_PATH: join(home, "config", "config.json") }, homeDir: home },
     run: async (command, args) => {
       ran.push([command, ...args].join(" "));
+      // `claude` refuses to update a plugin it does not have.
+      const [, verb, id = ""] = args;
+      if (verb === "install") installed.add(id);
+      if (verb === "update" && !installed.has(id)) return { code: 1, output: `Plugin "${id}" is not installed` };
       return { code: 0, output: "" };
     },
   };
@@ -91,7 +96,7 @@ describe("installPlugin", () => {
     const { deps } = depsFor(() => plugin(["claude-code", "cursor"]));
     const result = await installPlugin(deps, { name: "review-suite" }, "cursor");
 
-    expect(result).toMatchObject({ name: "review-suite", agent: "cursor", supported_agents: ["claude-code", "cursor"], via: null });
+    expect(result).toMatchObject({ name: "review-suite", agent: "cursor", supported_agents: ["claude-code", "cursor"] });
     expect(result.path).toBe(join(home, ".cursor", "plugins", "local", "review-suite"));
     expect((await records()).plugins).toEqual([expect.objectContaining({ name: "review-suite", agent: "cursor" })]);
   });
@@ -100,7 +105,7 @@ describe("installPlugin", () => {
     const { deps, ran } = depsFor(() => plugin(["claude-code", "cursor"]));
     const result = await installPlugin(deps, { name: "review-suite", agent: "claude-code" }, "cursor");
 
-    expect(result).toMatchObject({ agent: "claude-code", via: "local" });
+    expect(result).toMatchObject({ agent: "claude-code" });
     expect(ran.at(-1)).toStartWith("claude plugin install review-suite@");
   });
 

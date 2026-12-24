@@ -32,9 +32,8 @@ export const MCPB_DISPLAY_NAME = "AI Resource Registry by Labs@Quicko";
  * version, description, license, and tools cannot drift from `package.json`
  * and the server the way a hand-kept copy did. What is written here is only
  * what nothing else knows: the display name, how a host runs the server, and
- * the two settings it asks for on install (ADR-0037) — `registry`, required,
- * and a writer `token` marked `sensitive` so a host keeps it out of plain
- * config (ADR-0035).
+ * the two settings it asks for on install (ADR-0037), both required — `registry`,
+ * and a `token` marked `sensitive` so a host keeps it out of plain config.
  *
  * The server runs with `--scope user`: a bundle is installed once per host,
  * not per project, so its Skills go to the home directory.
@@ -58,7 +57,7 @@ export function buildMcpbManifest(discovery: DiscoveryDocument): McpbManifestAny
       "Search a team's self-hosted Skillset Registry, install Skills for the detected Agent, and publish a Skill " +
       "to the Registry, from this project or from a repository you can clone. Install the Registry's Plugins for " +
       "Claude Code, Cursor, or Codex and keep them up to date, and add its MCP Servers to a project's .mcp.json. " +
-      "Reads need no credential; publishing needs a writer Token.",
+      "It needs a Token from the Registry; publishing needs one with the writer role.",
     author: { name: "Quicko" },
     repository: { type: "git", url: "https://github.com/org-quicko/skillset" },
     license: pkg.license,
@@ -83,9 +82,11 @@ export function buildMcpbManifest(discovery: DiscoveryDocument): McpbManifestAny
       token: {
         type: "string",
         title: "Token",
-        description: "Only needed to publish a Skill with publish_skill. Reads need no Token.",
+        description:
+          "A Token from the Registry (your profile → Tokens). Searching, reading, and installing need it; " +
+          "publishing needs the writer role.",
         sensitive: true,
-        required: false,
+        required: true,
       },
     },
     compatibility: { runtimes: { node: ">=18" } },

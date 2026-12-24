@@ -103,7 +103,7 @@
     "Self-hosted registry for Skills, MCP Servers, and Plugins",
     "CLI (skillset) for publish, install, search, update, and remove",
     "MCP server exposing catalog and install tools to coding agents",
-    "Unauthenticated catalog reads; role-gated writes (reader / writer / admin / superadmin)",
+    "Catalog reads need a session or Token; role-gated writes (reader / writer / admin / superadmin)",
     "Import Skills and Plugins from GitHub or GitLab repositories",
     "Lockfile (skillset-lock.json) tracking installed Skill state (current / outdated / modified / missing)",
     "Full-text + trigram fuzzy search backed by PostgreSQL pg_trgm",

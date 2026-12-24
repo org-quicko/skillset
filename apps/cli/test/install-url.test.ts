@@ -105,6 +105,25 @@ describe("installing from a repository URL", () => {
     });
   });
 
+  it("needs neither a login nor a configured Registry", async () => {
+    await withCwd(async (cwd) => {
+      const { fetch: fetchImpl, calls } = stubFetch(() => {
+        throw new Error("no Registry request expected without a Token");
+      });
+
+      const report = await runInstall(installDeps(fetchImpl, cwd, fixtureEnv(remotes, {})), {
+        name: `${REPO_URL}/tree/main/skills/pdf`,
+        skillName: "pdf",
+        scope: "project",
+        agent: "codex",
+      });
+
+      expect(report.submission).toEqual({ status: "not-logged-in" });
+      expect(calls).toEqual([]);
+      expect(await readFile(join(cwd, ".agents", "skills", "pdf", "SKILL.md"), "utf8")).toBe(PDF_MD);
+    });
+  });
+
   it("submits the Skill for approval when a Token is configured", async () => {
     await withCwd(async (cwd) => {
       const { fetch: fetchImpl, calls } = stubFetch((url, init) => {
@@ -306,12 +325,14 @@ describe("a URL-installed Skill once its Submission is approved", () => {
       const deps = installDeps(fetchImpl, cwd, gitEnv());
       await runInstall(deps, { name: `${REPO_URL}/tree/main/skills/pdf`, skillName: "pdf", scope: "project", agent: "codex" });
 
-      expect((await runList(deps, {})).skills[0]?.status).toBe("current");
-      expect(await runUpdate(deps, {})).toEqual([{ name: "pdf", status: "pending" }]);
+      // Installing needed no login; asking the Registry how the Skill stands does.
+      const loggedIn = installDeps(fetchImpl, cwd, gitEnv({ SKILLSET_TOKEN: "secret" }));
+      expect((await runList(loggedIn, {})).skills[0]?.status).toBe("current");
+      expect(await runUpdate(loggedIn, {})).toEqual([{ name: "pdf", status: "pending" }]);
 
       state.approved = true;
-      expect((await runList(deps, {})).skills[0]?.status).toBe("outdated");
-      const [outcome] = await runUpdate(deps, {});
+      expect((await runList(loggedIn, {})).skills[0]?.status).toBe("outdated");
+      const [outcome] = await runUpdate(loggedIn, {});
       expect(outcome).toMatchObject({ name: "pdf", status: "updated", from: null });
       expect(await lockEntry(cwd, "pdf")).toMatchObject({ id: "resource-1", namespace: "acme/skills" });
       expect(calls.every((call) => !call.url.includes("by-name/pdf") || call.url.includes("namespace=acme%2Fskills"))).toBe(true);

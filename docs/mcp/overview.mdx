@@ -14,7 +14,7 @@ The MCP server gives an agent three groups of tools and two MCP resource templat
 
 <CardGroup cols={2}>
   <Card title="Registry Tools" icon="server">
-    Operate on the remote Registry catalog. `search_skills`, `read_skill`, `install_skills`, and `publish_skill` all talk to the configured Registry URL. Catalog reads require no credential; only `publish_skill` requires a Token.
+    Operate on the remote Registry catalog. `search_skills`, `read_skill`, `install_skills`, and `publish_skill` all talk to the configured Registry URL. All of them need a Token, and `publish_skill` needs one with the writer role.
   </Card>
   <Card title="Local Tools" icon="folder">
     Operate on the current project's installed copies. `installed_skills`, `update_skills`, and `remove_skills` read and write the local `skillset-lock.json` Lockfile without contacting the Registry (except to compare versions).
@@ -35,7 +35,7 @@ Two URI template resources are registered alongside the tools, allowing a host t
 
 ## Credential model
 
-The Registry's catalog is public — `search_skills`, `read_skill`, `installed_skills`, and both resource templates send no `Authorization` header. Only `publish_skill` requires a Token, configured separately via `--token` or `SKILLSET_TOKEN`. An agent that has no Token configured can still browse and install freely; it simply cannot publish.
+The Registry answers no anonymous read. Every tool and resource template that contacts it sends the Token configured with `SKILLSET_TOKEN` (or `--token`), and only to the Registry. Without a Token the server still starts and lists its tools, `remove_skills` still works, and everything else says to set `SKILLSET_TOKEN` and restart the server. When the Registry rejects a Token, the tool says so and names the Registry. `publish_skill` needs a Token with the writer role.
 
 ## Agent auto-detection
 
@@ -60,7 +60,7 @@ The MCPB bundle's own `manifest.json` uses the name `ai-registry-by-labs-at-quic
 ## Quick start
 
 ```sh
-npx @in-org-quicko/skillset-mcp --registry https://your-registry.example
+SKILLSET_TOKEN=<token> npx @in-org-quicko/skillset-mcp --registry https://your-registry.example
 ```
 
 ```json
@@ -68,7 +68,8 @@ npx @in-org-quicko/skillset-mcp --registry https://your-registry.example
   "mcpServers": {
     "skill-registry": {
       "command": "npx",
-      "args": ["-y", "@in-org-quicko/skillset-mcp", "--registry", "https://your-registry.example"]
+      "args": ["-y", "@in-org-quicko/skillset-mcp", "--registry", "https://your-registry.example"],
+      "env": { "SKILLSET_TOKEN": "<token>" }
     }
   }
 }

@@ -1,6 +1,5 @@
 import { dirname, join } from "node:path";
 import {
-  CLAUDE_MARKETPLACE_PATH,
   PLUGIN_AGENT_IDS,
   PLUGIN_AGENTS,
   PluginSchema,
@@ -14,15 +13,13 @@ import {
   type PluginInstallReport,
   type PluginRegistry,
   type PluginUpdateOutcome,
-  type PluginVia,
   type RegistryPluginContext,
   type RunCommand,
 } from "@in-org-quicko/skillset-installer";
-import { z } from "zod";
-import { downloadBinary, registryFetch, RegistryUnreachableError, type RegistryClient } from "../http.js";
-import { openReadClient, type SessionDeps } from "../session.js";
+import { downloadBinary, registryFetch, type RegistryClient } from "../http.js";
+import { openAuthenticatedClient, type SessionDeps } from "../session.js";
 
-export { servesHostedMarketplace, type PluginUpdateOutcome } from "@in-org-quicko/skillset-installer";
+export type { PluginUpdateOutcome } from "@in-org-quicko/skillset-installer";
 
 export interface PluginInstallDeps extends SessionDeps {
   homeDir: string;
@@ -48,8 +45,6 @@ export interface PluginInstallResult extends PluginInstallReport {
   name: string;
   namespace: string;
   supported_agents: PluginAgent[];
-  /** How Claude Code got it: from the Registry's hosted marketplace, or a local copy. `null` for other agents. */
-  via: PluginVia;
 }
 
 /** Install records live beside the CLI's config, so the MCP server's installs are updated here too. */
@@ -62,25 +57,11 @@ async function fetchPlugin(client: RegistryClient, name: string, namespace: stri
   return registryFetch(client, `/resources/plugin/by-name/${encodeURIComponent(name)}${query}`, PluginSchema);
 }
 
-/** The `name` the Registry's hosted Claude Code marketplace goes by, which an Admin can change. */
-async function hostedMarketplaceName(client: RegistryClient): Promise<string> {
-  const url = new URL(CLAUDE_MARKETPLACE_PATH, client.registry);
-  let res: Response;
-  try {
-    res = await client.fetch(url);
-  } catch (error) {
-    throw new RegistryUnreachableError(client.registry, error);
-  }
-  if (!res.ok) throw new Error(`Could not read the Registry's marketplace at ${url.href} (HTTP ${res.status}).`);
-  return z.object({ name: z.string() }).parse(await res.json()).name;
-}
-
 function pluginRegistry(client: RegistryClient): PluginRegistry {
   return {
     registry: client.registry,
     fetchPlugin: (name, namespace) => fetchPlugin(client, name, namespace),
     downloadArtifact: (plugin) => downloadBinary(client, `/resources/${plugin.id}/artifact?source=cli`),
-    marketplaceName: () => hostedMarketplaceName(client),
   };
 }
 
@@ -126,21 +107,19 @@ async function chooseAgent(
  * installed for an agent it has no manifest for. Each agent installs its own
  * way, as the JFrog CLI does:
  *
- * - Claude Code adds the Registry's hosted `/.claude-plugin/marketplace.json`
- *   and runs `claude plugin install` when the Registry is public HTTPS; when it
- *   is not, which Claude Code refuses, the CLI writes a local marketplace instead.
+ * - Claude Code gets the files in a local Skillset marketplace, then
+ *   `claude plugin install`.
  * - Cursor gets the files copied to `~/.cursor/plugins/local/<name>/`.
  * - Codex gets the files in a local Skillset marketplace, then `codex plugin add`.
  *
  * Every install is remembered beside the CLI's config, so `skillset plugins
  * update` can bring it up to date. Installing one already installed updates it.
- * Reads need no Token (ADR-0013).
  *
  * @param deps - The Registry session, home directory, whether a terminal is attached, how
  * to prompt for an agent, and how to run an agent's CLI.
  * @param options - The Plugin's name, plus `--namespace` and `--agent` when given.
  * @returns The Plugin, the agent chosen, every agent it supports, and what the install did.
- * @throws Error when no Registry is configured; when `--agent` is unknown or names an agent
+ * @throws Error when not logged in; when `--agent` is unknown or names an agent
  * the Plugin has no manifest for; when the Plugin supports several agents, `--agent` was
  * omitted, and no terminal is attached; when the agent's CLI is missing or fails; or,
  * naming the rule, when the downloaded Artifact fails inspection.
@@ -156,7 +135,7 @@ export async function runPluginInstall(
   deps: PluginInstallDeps,
   options: PluginInstallOptions,
 ): Promise<PluginInstallResult> {
-  const client = await openReadClient(deps);
+  const client = await openAuthenticatedClient(deps);
   const plugin = await fetchPlugin(client, options.name, options.namespace);
   const agent = await chooseAgent(deps, plugin.agents, options.agent);
   const report = await installRegistryPlugin(pluginContext(deps), pluginRegistry(client), plugin, agent);
@@ -186,7 +165,7 @@ export interface PluginUpdateOptions {
  * @param deps - As for {@link runPluginInstall}.
  * @param options - Which Plugin, Namespace and agent to update, and whether to force it.
  * @returns One outcome per installed Plugin and agent considered.
- * @throws Error when no Registry is configured, when `--agent` is unknown, or when the
+ * @throws Error when not logged in, when `--agent` is unknown, or when the
  * named Plugin was never installed with Skillset.
  * @example
  * ```ts
@@ -197,7 +176,7 @@ export async function runPluginUpdate(
   deps: PluginInstallDeps,
   options: PluginUpdateOptions,
 ): Promise<PluginUpdateOutcome[]> {
-  const client = await openReadClient(deps);
+  const client = await openAuthenticatedClient(deps);
   const agent = options.agent === undefined ? undefined : parseAgent(options.agent);
   return updateRegistryPlugins(pluginContext(deps), pluginRegistry(client), { ...options, agent });
 }

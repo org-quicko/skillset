@@ -35,8 +35,8 @@ export class AnalyticsService {
    *
    * At most one Install per client per Resource per day is kept, which is
    * what `on conflict do nothing` and the unique index on
-   * `resource_install_events` do between them (ISSUE-23). The endpoint is
-   * unauthenticated, so without that the count — and the catalog's
+   * `resource_install_events` do between them (ISSUE-23). Any signed-in User
+   * or Token can repeat a download, so without that the count — and the catalog's
    * most-installed sort — was whatever anyone cared to make it. A repeat
    * within the day is silently not recorded rather than refused: the caller
    * is downloading a Skill, and being told off for downloading it twice would

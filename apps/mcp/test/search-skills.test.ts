@@ -192,14 +192,6 @@ describe("searchSkills", () => {
     expect(new URL(calls[0]!.url).searchParams.has("sort_by")).toBe(false);
   });
 
-  it("sends no authorization header — reads need none (ADR-0013)", async () => {
-    const { fetch: fetchImpl, calls } = stubRegistry(fakePage([]));
-
-    await searchSkills(fetchImpl, "https://registry.example", { query: "review" });
-
-    expect(calls[0]!.init?.headers).toBeUndefined();
-  });
-
   it("throws when the Registry answers with a non-2xx status", async () => {
     const { fetch: fetchImpl } = stubFetch(() => new Response("nope", { status: 500 }));
 

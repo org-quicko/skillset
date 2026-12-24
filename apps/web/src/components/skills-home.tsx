@@ -12,9 +12,7 @@ import { FormDialog, FormDialogHeader } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSkillStats, type SkillDirectoryFilters } from "@/hooks/use-skills";
 import { useTags } from "@/hooks/use-tags";
-import { LOGIN_PATH } from "@/lib/routes";
 import type { Section, SectionKind } from "@/lib/sections";
-import { useRouter } from "@/lib/use-router";
 import { cn } from "@/lib/utils";
 
 /**
@@ -151,14 +149,11 @@ export function SkillsHome({
   onFiltersChange: (filters: SkillDirectoryFilters) => void;
   /** `namespace` travels with the name so a row that two parties share stays linkable (ADR-0042). */
   onSelect: (name: string, namespace: string) => void;
-  role: Role | null;
+  role: Role;
 }) {
-  const { navigate } = useRouter();
   const [publishOpen, setPublishOpen] = useState(false);
-  // Shown to signed-out visitors too: clicking asks them to sign in rather
-  // than hiding the option (reads need no session, publishing does).
-  const canPublish = role === null || roleMeets(role, "writer");
-  const openPublish = () => (role ? setPublishOpen(true) : navigate(LOGIN_PATH));
+  const canPublish = roleMeets(role, "writer");
+  const openPublish = () => setPublishOpen(true);
   const tags = useTags();
   const statsQuery = useSkillStats(section.kind);
   const stats = statsQuery.data;

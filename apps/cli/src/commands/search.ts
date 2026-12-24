@@ -5,7 +5,7 @@ import {
   type SkillDirectoryEntry,
 } from "@in-org-quicko/skillset-shared";
 import { registryFetch } from "../http.js";
-import { openReadClient, type SessionDeps } from "../session.js";
+import { openAuthenticatedClient, type SessionDeps } from "../session.js";
 
 export interface SearchOptions {
   /** The term to match. Omitted, the whole catalog is listed. */
@@ -44,7 +44,7 @@ function parseLimit(value: string | undefined): number | undefined {
  * cap on results.
  * @returns The matching Skills, how many matched in total, and whether that
  * total exceeds what came back.
- * @throws Error when no Registry is configured, `--limit` is not a positive
+ * @throws Error when not logged in, `--limit` is not a positive
  * whole number, or `--tag` names no Tag — the last of those listing the Tags
  * that do exist.
  * @throws ApiError when the Registry refuses the request.
@@ -62,9 +62,6 @@ function parseLimit(value: string | undefined): number | undefined {
  * `sort_by` is deliberately not sent, so the Registry's own default applies:
  * relevance when there is a term, recency when there is not (ADR-0039).
  *
- * Reads need no Token (ADR-0013), so this works against a Registry the User
- * has never logged in to.
- *
  * @example
  * ```ts
  * await runSearch(deps, { query: "code review" });
@@ -73,7 +70,7 @@ function parseLimit(value: string | undefined): number | undefined {
  */
 export async function runSearch(deps: SessionDeps, options: SearchOptions): Promise<SearchReport> {
   const limit = parseLimit(options.limit);
-  const client = await openReadClient(deps);
+  const client = await openAuthenticatedClient(deps);
 
   const params = new URLSearchParams({ kind: "skill" });
   const query = options.query?.trim();

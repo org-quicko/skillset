@@ -31,7 +31,7 @@ Fields are weighted in the order listed, so a match on the name ranks above a ma
 
 ## API
 
-Search and filtering are controlled by query parameters on `GET /api/resources`. No authentication is required.
+Search and filtering are controlled by query parameters on `GET /api/resources`. A session or a Token is required.
 
 ```http
 GET /api/resources?q=code+review&kind=skill&tag_id=<id>&page=1&page_size=20
@@ -161,6 +161,6 @@ Each result in `search_skills` includes `allowed_tools`, so what a Skill claims 
 
 This means clearing the search box always shows a sensibly ordered list rather than an error or an empty page.
 
-## No authentication required
+## Authentication
 
-All search and catalog read endpoints are public. A Reader, or an unauthenticated visitor, can browse, search, filter, and read any Resource without signing in. Only publishing, deleting, and tag management require authentication.
+Search and every other catalog read need a session or a Token, of any role. A Reader can browse, search, filter, and read any Resource.

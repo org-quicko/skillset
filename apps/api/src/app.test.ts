@@ -205,6 +205,7 @@ describe("install counts and who can run them up (ISSUE-23)", () => {
   let context: TestContext;
   let analytics: AnalyticsService;
   let id: string;
+  let cookie: string;
 
   beforeAll(async () => {
     const started = await startTestContext();
@@ -219,7 +220,7 @@ describe("install counts and who can run them up (ISSUE-23)", () => {
       password: PASSWORD,
       role: "writer",
     });
-    const cookie = await signIn(context, "grace@example.com", PASSWORD);
+    cookie = await signIn(context, "grace@example.com", PASSWORD);
 
     const res = await context.app.request("/api/resources/skill/counted-skill", {
       method: "PUT",
@@ -248,9 +249,9 @@ describe("install counts and who can run them up (ISSUE-23)", () => {
   }
 
   it("keeps one Install per client per day, however many times that client downloads", async () => {
-    // The download endpoint is unauthenticated, so before this the count —
-    // and the catalog's most-installed sort — was whatever anyone cared to
-    // make it with a loop.
+    // Anyone signed in can repeat a download, so without this the count —
+    // and the catalog's most-installed sort — is whatever they care to make
+    // it with a loop.
     const before = await eventCount();
     for (let attempt = 1; attempt <= 5; attempt += 1) {
       await analytics.recordInstall(id, "web", "client-a");
@@ -271,8 +272,8 @@ describe("install counts and who can run them up (ISSUE-23)", () => {
     // Install would be a worse answer than a double-counted one.
     const before = await eventCount();
 
-    const first = await context.app.request(`/api/resources/${id}/artifact`);
-    const second = await context.app.request(`/api/resources/${id}/artifact`);
+    const first = await context.app.request(`/api/resources/${id}/artifact`, { headers: { cookie } });
+    const second = await context.app.request(`/api/resources/${id}/artifact`, { headers: { cookie } });
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
 

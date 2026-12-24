@@ -31,8 +31,8 @@ const GitProviderParamSchema = z.object({
  * claims. A caller must not be able to move an import to a different provider
  * by asking nicely in JSON.
  *
- * `writer`, not `reader`: this exists to publish, and reading a Skill needs no
- * identity at all (ADR-0013), so there is no reason for a reader to reach it.
+ * `writer`, not `reader`: this exists to publish, which a reader cannot do, so
+ * there is no reason for one to reach it.
  *
  * `/skills` takes the same body as `/skill-files` and answers with locations,
  * not files — a writer pastes a URL that may hold more than one Skill, picks

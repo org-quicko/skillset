@@ -12,7 +12,7 @@ import { createRouter } from "../../lib/factory.js";
 export const authRoutes = createRouter()
   // Unauthenticated on purpose: a signed-out visitor reads this to know which
   // buttons to draw. Enabled Providers only, and no field that could carry a
-  // secret (ADR-0013).
+  // secret (ADR-0047).
   .get("/providers", async (c) => {
     const items = await c.var.services.identityProviders.listEnabled();
     return c.json(PublicIdentityProviderListSchema.parse({ items }));

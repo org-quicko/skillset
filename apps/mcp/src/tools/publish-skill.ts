@@ -10,12 +10,12 @@ import {
   type SkillBundle,
 } from "@in-org-quicko/skillset-shared";
 import { holdsSkillFile, readRepositorySkill, walkSkillDirectory } from "@in-org-quicko/skillset-installer";
+import { RegistryAuthError } from "../registry-fetch.js";
 
 export interface PublishSkillDeps {
+  /** Carries the writer's Token on Registry requests; see `authenticatedFetch`. */
   fetchImpl: typeof fetch;
   registry: string;
-  /** The writer's Token — required; publishing needs the writer role or higher (ADR-0035). */
-  token: string;
   /** Resolves a relative `path` against — the directory the server was started in. */
   cwd: string;
   /** The environment git runs under for a `url`, so the User's own credentials apply (ADR-0044). */
@@ -48,8 +48,8 @@ export interface PublishSkillResult {
  *
  * @remarks
  * `path` is chosen by the *model*, not by the person running the Agent, and
- * everything below the directory it names is uploaded to a Registry whose
- * reads are unauthenticated (ADR-0013). An absolute path, or one climbing out
+ * everything below the directory it names is uploaded to a Registry that
+ * every User can read. An absolute path, or one climbing out
  * with `../..`, was therefore a way to publish any readable directory on the
  * machine — `~/.ssh` and `~/.aws` included — and a prompt injection inside a
  * Skill the Agent had just installed is enough to ask for it (ISSUE-12).
@@ -114,8 +114,8 @@ async function uploadFile(
 /**
  * PUTs a Skill's metadata, then uploads its Artifact straight to storage (ADR-0001).
  *
- * @throws Error about the writer role when the Registry answers 403, and about the Token
- * itself on 401, so a rejected Token reads as a reason rather than a generic failure.
+ * @throws Error about the writer role when the Registry answers 403.
+ * @throws RegistryAuthError when the Token is missing, unusable, or rejected.
  * @throws ApiError for any other refusal from the Registry.
  */
 async function publishBundle(deps: PublishSkillDeps, bundle: SkillBundle): Promise<PublishSkillResult> {
@@ -123,10 +123,11 @@ async function publishBundle(deps: PublishSkillDeps, bundle: SkillBundle): Promi
   try {
     res = await deps.fetchImpl(new URL(`/api/resources/skill/${encodeURIComponent(bundle.name)}`, deps.registry), {
       method: "PUT",
-      headers: { "content-type": "application/json", authorization: `Bearer ${deps.token}` },
+      headers: { "content-type": "application/json" },
       body: JSON.stringify(bundle.request),
     });
   } catch (error) {
+    if (error instanceof RegistryAuthError) throw error;
     throw new Error(`Could not reach ${deps.registry}: ${error instanceof Error ? error.message : String(error)}`);
   }
 
@@ -134,9 +135,6 @@ async function publishBundle(deps: PublishSkillDeps, bundle: SkillBundle): Promi
     const apiError = await apiErrorFrom(res);
     if (apiError.status === 403) {
       throw new Error("This Token is not allowed to publish — publishing needs the writer role or higher.");
-    }
-    if (apiError.status === 401) {
-      throw new Error("Token rejected — configure a current one (--token or SKILLSET_TOKEN).");
     }
     throw apiError;
   }
@@ -169,7 +167,7 @@ async function publishBundle(deps: PublishSkillDeps, bundle: SkillBundle): Promi
  * Publishes a Skill to the Registry — the one at a directory in this project,
  * or one named Skill out of a GitHub or GitLab repository.
  *
- * @param deps - The injected `fetch`, the Registry's URL, the writer's Token, the directory a
+ * @param deps - The authenticated `fetch`, the Registry's URL, the directory a
  * relative `path` is resolved against, and the environment git runs under for a `url`.
  * @param input - Either `path`, relative to `deps.cwd` and defaulting to it; or `url` with
  * `name`, the name the Skill's `SKILL.md` declares. `path` and `url` never combine.
@@ -185,16 +183,14 @@ async function publishBundle(deps: PublishSkillDeps, bundle: SkillBundle): Promi
  * found when none there declares `name`.
  * @throws Error naming the rule broken when the Skill fails the local validation rules
  * (`buildSkillBundle`) — thrown before the Registry is contacted at all.
- * @throws Error about the writer role when the Registry answers 403, and about the Token
- * itself on 401.
+ * @throws Error about the writer role when the Registry answers 403.
+ * @throws RegistryAuthError when the Token is missing, unusable, or rejected.
  * @throws ApiError for any other refusal from the Registry.
  *
  * @remarks
  * Republishing an already-published name overwrites it completely rather than versioning
  * (ADR-0002) — the same behaviour `skillset publish` has, available without a terminal.
- * Unlike `search_skills` and `install_skills`, this sends an `authorization` header:
- * publishing needs a writer Token, which is why it is the one tool this server is configured
- * with a Token for at all (ADR-0035).
+ * Publishing needs a writer Token (ADR-0035); reading needs any Token.
  *
  * A `url` is cloned with the User's own git exactly as `skillset publish <url> --name` clones
  * it, and the repository is recorded as the Skill's Source and, through it, its Namespace
@@ -204,7 +200,8 @@ async function publishBundle(deps: PublishSkillDeps, bundle: SkillBundle): Promi
  *
  * @example
  * ```ts
- * const deps = { fetchImpl: fetch, registry, token, cwd: process.cwd(), env: process.env };
+ * const fetchImpl = authenticatedFetch(fetch, { registry, token });
+ * const deps = { fetchImpl, registry, cwd: process.cwd(), env: process.env };
  * await publishSkill(deps, { path: "./skills/code-review" });
  * await publishSkill(deps, { url: "https://github.com/acme/skills", name: "pdf" });
  * ```

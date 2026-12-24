@@ -1,6 +1,6 @@
 import type { Scope } from "@in-org-quicko/skillset-shared";
 import { resolveLockfilePath } from "@in-org-quicko/skillset-installer";
-import { openReadClient } from "../session.js";
+import { openAuthenticatedClient } from "../session.js";
 import { RegistryUnreachableError } from "../http.js";
 import { parseScopeFlag, readInstalled, type InstalledDeps, type InstalledSkill } from "./installed.js";
 
@@ -29,8 +29,8 @@ export interface ListReport {
  * @param options - `--scope` (defaults to the project) and `--offline`.
  * @returns The Scope listed, the lockfile it came from, and one row per
  * Skill — alphabetical, and empty when nothing is installed.
- * @throws Error when no Registry is configured, or `--scope` names something
- * unknown.
+ * @throws Error when not logged in and `--offline` was not passed, or `--scope`
+ * names something unknown.
  * @throws ApiError when the Registry refuses a lookup with anything but a 404.
  *
  * @remarks
@@ -40,8 +40,7 @@ export interface ListReport {
  * `outdated` becomes unknowable. That is the difference `--offline` makes
  * deliberately, and an unreachable Registry makes by accident.
  *
- * Reads need no Token (ADR-0013), so this works against a Registry the User
- * has never logged in to.
+ * `--offline` contacts nothing, so it needs no login.
  *
  * @example
  * ```ts
@@ -51,12 +50,12 @@ export interface ListReport {
  */
 export async function runList(deps: InstalledDeps, options: ListOptions): Promise<ListReport> {
   const scope = parseScopeFlag(options.scope);
-  const client = await openReadClient(deps);
 
   if (options.offline) {
     return { scope, lockfilePath: resolveLockfilePath(scope, deps), skills: await readInstalled(deps, null, scope), offline: true };
   }
 
+  const client = await openAuthenticatedClient(deps);
   try {
     return { scope, lockfilePath: resolveLockfilePath(scope, deps), skills: await readInstalled(deps, client, scope), offline: false };
   } catch (error) {

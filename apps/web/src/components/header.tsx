@@ -2,7 +2,7 @@ import type { User } from "@in-org-quicko/skillset-shared";
 import { LogOutIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { WordmarkButton } from "@/components/logo";
-import { ThemeSegmentedControl, ThemeToggle } from "@/components/theme-toggle";
+import { ThemeSegmentedControl } from "@/components/theme-toggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,7 +15,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLogout } from "@/hooks/use-auth";
-import { LOGIN_PATH } from "@/lib/routes";
 import { SECTION_LIST, sectionForPath, type SectionKind } from "@/lib/sections";
 import { useRouter } from "@/lib/use-router";
 import { cn, userDisplayName, userInitials } from "@/lib/utils";
@@ -101,15 +100,19 @@ const SECTION_ICONS: Record<SectionKind, () => ReactNode> = {
 };
 
 /**
- * The site's top navigation: the wordmark, the Skills / MCP / Plugins section links, a
- * Sign in link and standalone theme toggle for signed-out visitors, and the signed-in
- * User's menu, which folds the theme control into itself. Publishing lives in each
- * section's hero, not here.
+ * The site's top navigation: the wordmark, the Skills / MCP / Plugins section links, and
+ * the signed-in User's menu, which folds the theme control into itself. Publishing lives
+ * in each section's hero, not here.
  *
- * @param user - The signed-in User, or `null`/`undefined` for a signed-out visitor.
+ * @param user - The signed-in User.
  * @param onOpenSettings - Called when the User picks Edit personal info or Settings from their menu.
+ *
+ * @example
+ * ```tsx
+ * <Header user={user} onOpenSettings={() => navigate("/settings")} />
+ * ```
  */
-export function Header({ user, onOpenSettings }: { user?: User | null; onOpenSettings?: () => void }) {
+export function Header({ user, onOpenSettings }: { user: User; onOpenSettings: () => void }) {
   const logout = useLogout();
   const { pathname, navigate } = useRouter();
   // Settings is no section, so no link is marked current there.
@@ -150,51 +153,43 @@ export function Header({ user, onOpenSettings }: { user?: User | null; onOpenSet
         </nav>
 
         <div className="flex items-center gap-2 md:gap-4">
-          {!user && (
-            <Button variant="outline" onClick={() => navigate(LOGIN_PATH)}>
-              Sign in
-            </Button>
-          )}
-          {!user && <ThemeToggle />}
-          {user ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger className="flex cursor-pointer items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                <Avatar className="size-[26px]">
-                  <AvatarFallback className="text-[11px]">{userInitials(user)}</AvatarFallback>
-                </Avatar>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={14} className="w-64">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="flex flex-col items-center gap-3 px-3 pt-3 pb-4 text-center font-normal">
-                    <Avatar className="size-12">
-                      <AvatarFallback className="text-base">{userInitials(user)}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-sm font-medium text-foreground">
-                        {userDisplayName(user)}
-                      </span>
-                      <span className="text-xs text-muted-foreground">{user.email}</span>
-                    </div>
-                    <Button variant="outline" className="w-full" onClick={onOpenSettings}>
-                      Edit personal info
-                    </Button>
-                  </DropdownMenuLabel>
-                </DropdownMenuGroup>
-                <DropdownMenuItem onClick={onOpenSettings} className="py-1.5">
-                  <SettingsIcon />
-                  Settings
+          <DropdownMenu>
+            <DropdownMenuTrigger className="flex cursor-pointer items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <Avatar className="size-[26px]">
+                <AvatarFallback className="text-[11px]">{userInitials(user)}</AvatarFallback>
+              </Avatar>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={14} className="w-64">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="flex flex-col items-center gap-3 px-3 pt-3 pb-4 text-center font-normal">
+                  <Avatar className="size-12">
+                    <AvatarFallback className="text-base">{userInitials(user)}</AvatarFallback>
+                  </Avatar>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-sm font-medium text-foreground">
+                      {userDisplayName(user)}
+                    </span>
+                    <span className="text-xs text-muted-foreground">{user.email}</span>
+                  </div>
+                  <Button variant="outline" className="w-full" onClick={onOpenSettings}>
+                    Edit personal info
+                  </Button>
+                </DropdownMenuLabel>
+              </DropdownMenuGroup>
+              <DropdownMenuItem onClick={onOpenSettings} className="py-1.5">
+                <SettingsIcon />
+                Settings
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <div className="flex items-center justify-between px-1.5 py-1">
+                <ThemeSegmentedControl />
+                <DropdownMenuItem onClick={() => logout.mutate()} disabled={logout.isPending}>
+                  <LogOutIcon />
+                  {logout.isPending ? "Signing out…" : "Sign out"}
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <div className="flex items-center justify-between px-1.5 py-1">
-                  <ThemeSegmentedControl />
-                  <DropdownMenuItem onClick={() => logout.mutate()} disabled={logout.isPending}>
-                    <LogOutIcon />
-                    {logout.isPending ? "Signing out…" : "Sign out"}
-                  </DropdownMenuItem>
-                </div>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
+              </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
     </header>

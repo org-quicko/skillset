@@ -2,7 +2,7 @@ import { extractSkillFiles, SkillSchema, type Scope } from "@in-org-quicko/skill
 import { hashSkillFiles, installSkill } from "@in-org-quicko/skillset-installer";
 import { rethrowValidationError } from "../errors.js";
 import { downloadBinary, registryFetch, type RegistryClient } from "../http.js";
-import { openReadClient } from "../session.js";
+import { openAuthenticatedClient } from "../session.js";
 import { detectAgentId, parseScopeFlag, readInstalled, recordInstall, type InstalledDeps, type InstalledSkill } from "./installed.js";
 
 export interface UpdateOptions {
@@ -83,7 +83,7 @@ async function reinstall(
  * @returns One outcome per Skill considered, in the order they were named —
  * or alphabetical when updating everything. One Skill failing never stops
  * the rest.
- * @throws Error when no Registry is configured, `--scope` names something
+ * @throws Error when not logged in, `--scope` names something
  * unknown, or a named Skill is not in the lockfile at all.
  *
  * @remarks
@@ -115,7 +115,7 @@ async function reinstall(
  */
 export async function runUpdate(deps: InstalledDeps, options: UpdateOptions): Promise<UpdateOutcome[]> {
   const scope = parseScopeFlag(options.scope);
-  const client = await openReadClient(deps);
+  const client = await openAuthenticatedClient(deps);
   const installed = await readInstalled(deps, client, scope);
 
   const requested = options.names ?? [];

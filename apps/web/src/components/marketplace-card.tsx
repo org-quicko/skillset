@@ -30,7 +30,7 @@ export function MarketplaceCard() {
       </div>
 
       <Panel contentClassName="p-0" className="bg-transparent">
-        <InfoRow title="Marketplace URL" description="Add it with claude plugin marketplace add.">
+        <InfoRow title="Marketplace URL" description="Needs a Token: add it to extraKnownMarketplaces in ~/.claude/settings.json.">
           <div className="w-full max-w-md">
             <CopyableCode code={url} />
           </div>

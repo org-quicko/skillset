@@ -7,8 +7,10 @@ MCP server for searching, installing, and publishing Skills on a [Skillset](http
 Run directly with `npx` — no install step needed:
 
 ```sh
-npx @in-org-quicko/skillset-mcp --registry <url>
+SKILLSET_TOKEN=<token> npx @in-org-quicko/skillset-mcp --registry <url>
 ```
+
+Every Registry request needs a Token, minted in the Registry's web interface (your profile → **Tokens**).
 
 Or configure it in an MCP client's config, e.g.:
 
@@ -17,7 +19,8 @@ Or configure it in an MCP client's config, e.g.:
   "mcpServers": {
     "skill-registry": {
       "command": "npx",
-      "args": ["-y", "@in-org-quicko/skillset-mcp", "--registry", "<url>"]
+      "args": ["-y", "@in-org-quicko/skillset-mcp", "--registry", "<url>"],
+      "env": { "SKILLSET_TOKEN": "<token>" }
     }
   }
 }
@@ -44,7 +47,7 @@ into one `.mcpb` file with no `node_modules` inside it. The bundle's `manifest.j
 at pack time (`src/mcpb.ts`): its version and description come from `package.json`, and its tools
 from the server itself, so there is no manifest in the repository to keep in step. Open the
 resulting file with the host's extension installer, which will prompt for the two settings the
-manifest declares: the Registry URL, and, optionally, a writer Token for `publish_skill`. The
+manifest declares: the Registry URL and a Token (with the writer role to use `publish_skill`). The
 bundle runs the server with `--scope user`, so `install_skills` installs to the home directory.
 
 Unlike `npx`, an installed bundle does **not** update itself — reinstall it to pick up a new
@@ -65,7 +68,7 @@ the old name — expect to redo this after a rename.
 | Flag / env var | Default | Description |
 | --- | --- | --- |
 | `--registry <url>` / `SKILLSET_REGISTRY` | *(required)* | The Registry to talk to |
-| `--token <secret>` / `SKILLSET_TOKEN` | *(none)* | Required only for `publish_skill`; reads need no credential |
+| `--token <secret>` / `SKILLSET_TOKEN` | *(none)* | Needed by every tool that contacts the Registry; `publish_skill` needs the writer role. Without one the server still starts |
 | `--scope <project\|user>` | `project` | Where `install_skills` installs to |
 | `--agent <id>` | *(auto-detected)* | Overrides Agent detection |
 | `--log-level <debug\|info\|warn\|error>` | `warn` | Diagnostics verbosity (stderr only) |

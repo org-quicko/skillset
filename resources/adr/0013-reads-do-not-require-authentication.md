@@ -1,5 +1,8 @@
 # Reads Do Not Require Authentication
 
+> **Superseded by ADR-0047.** Every catalog read needs a session or a Token again. The text
+> below records why reads were public.
+
 Listing, searching, viewing a Skill's `SKILL.md`, and downloading its Artifact no longer
 require a session or Token — anyone who can reach the Registry's URL can perform them.
 Publishing, deleting, and User/Admin management remain role-gated exactly as before. This

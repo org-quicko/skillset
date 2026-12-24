@@ -124,11 +124,13 @@ skillset --version
 
 <Step title="Log in to your Registry">
 
+The CLI logs in with a Token, not with your email and password. In the web interface, where you are signed in as the Superadmin, open **Settings → Tokens**, generate a Token, and copy it. It is shown only once.
+
 ```bash
 skillset login --registry http://localhost:3000
 ```
 
-The CLI will prompt for your email and password (the Superadmin credentials you just created). On success it stores a Token for that Registry in your local config.
+Paste the Token when the CLI asks for it. On success the CLI stores the Registry's URL and the Token in your local config.
 
 ```bash
 skillset whoami

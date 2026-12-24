@@ -16,6 +16,7 @@ import { runSearch } from "./commands/search.js";
 import { runUpdate } from "./commands/update.js";
 import { runWhoami } from "./commands/whoami.js";
 import { resolveConfigPath } from "./config.js";
+import { notLoggedIn } from "./session.js";
 import { isRepositoryUrl, runCommand } from "@in-org-quicko/skillset-installer";
 import { emitJson, jsonMode, setJsonMode } from "./json.js";
 import { bannerText, fail, promptAgent, promptChoice, promptConfirm, promptToken } from "./ui.js";
@@ -324,7 +325,7 @@ function installAction(kind: "skill" | "mcp", verb: string) {
       } else if (submission?.status === "already-published") {
         p.log.message(pc.dim("Already in the Registry — nothing to submit."));
       } else if (submission?.status === "not-logged-in") {
-        p.log.warn("Not submitted to the Registry — run `skillset login` and install again to submit it.");
+        p.log.warn(`Not submitted to the Registry. ${await notLoggedIn(deps)} Then install again to submit it.`);
       } else if (submission?.status === "failed") {
         p.log.warn(`Installed, but not submitted to the Registry: ${submission.message}`);
       }
@@ -419,7 +420,6 @@ plugins
       const supported = result.supported_agents.map((agent) => PLUGIN_AGENTS[agent].label).join(", ");
       p.log.success(`Installed ${pc.cyan(result.name)} for ${PLUGIN_AGENTS[result.agent].label}`);
       p.log.message(pc.dim(`Supports: ${supported}`));
-      if (result.via === "hosted") p.log.message(pc.dim("From: the Registry's hosted marketplace"));
       if (result.path) p.log.message(pc.dim(`Files: ${result.path}`));
       for (const command of result.commands) p.log.message(pc.dim(`Ran: ${command}`));
       if (result.next) p.log.info(result.next);

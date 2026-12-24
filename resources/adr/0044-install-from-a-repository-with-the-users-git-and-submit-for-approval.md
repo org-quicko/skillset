@@ -1,5 +1,8 @@
 # 44. Install from a repository with the User's own git, and submit it for approval
 
+> **Partly superseded by ADR-0047.** The Registry's reads are no longer unauthenticated, which
+> narrows the prompt-injection risk under Consequences to the Registry's own Users.
+
 ## Status
 
 Accepted. Supersedes [ADR-0043](0043-the-cli-reads-a-git-provider-itself.md): the CLI reaches a

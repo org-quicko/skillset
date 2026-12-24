@@ -298,8 +298,7 @@ async function installOneSkill(deps: InstallSkillsDeps, name: string): Promise<I
  * Artifact — never stops the rest of the batch.
  *
  * @remarks
- * Sends no `authorization` header on any request: this server holds no credential
- * (ADR-0013). Every downloaded Artifact is validated by `extractSkillFiles` before a single
+ * `deps.fetchImpl` carries the Token. Every downloaded Artifact is validated by `extractSkillFiles` before a single
  * byte is written (ADR-0001). Each install is recorded in the Scope's lockfile, which is
  * what later lets `installed_skills` and `update_skills` tell a stale copy from an edited
  * one. An existing install is left alone unless `deps.overwrite` is set, and that check

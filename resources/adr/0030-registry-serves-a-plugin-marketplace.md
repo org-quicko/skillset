@@ -1,5 +1,8 @@
 # The Registry Serves a Plugin Marketplace
 
+> **Amended by ADR-0047.** The CLI no longer installs from this marketplace: it downloads each
+> Plugin itself. The marketplace is for a User who declares it in their Claude Code settings.
+
 The Registry serves a `.claude-plugin/marketplace.json` so an off-the-shelf agent can install
 from it natively, without `skillreg`. Skills and Plugins are projected as plugin entries with
 `archive` sources pointing at their Artifacts; MCP Servers are not listed. Reads stay
