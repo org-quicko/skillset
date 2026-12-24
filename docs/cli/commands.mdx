@@ -6,6 +6,8 @@ description: "Full reference for every Skillset CLI command: login, search, inst
 
 The Skillset CLI exposes thirteen commands that cover the full lifecycle of a Skill, MCP Server, or Plugin: authenticating against a Registry, searching and reading the catalog, installing and managing Skills locally, and publishing new ones. Every command accepts `--json` for machine-readable output; see [CI & Automation](/cli/ci-automation) for non-interactive usage.
 
+Every command that contacts the Registry needs a login: run `skillset login --registry <url>`, or set `SKILLSET_REGISTRY` and `SKILLSET_TOKEN`. `remove`, `list --offline`, and an install from a URL work without one.
+
 <Note>
   **`--json` mode** replaces all formatted output with a structured JSON payload on stdout. Errors go to stderr as `{"error": {"code", "message"}}` with a non-zero exit code. `--json` never prompts — see each command for which flags become required.
 </Note>
@@ -98,7 +100,7 @@ skillset whoami --json
 
 <Accordion title="search — Search the Registry catalog">
 
-Searches the Registry's catalog of published Skills. When no query is given, lists the entire catalog. Reads need no Token — this works against a Registry you have never logged in to.
+Searches the Registry's catalog of published Skills. When no query is given, lists the entire catalog.
 
 ```bash
 skillset search [query] [--tag <name>] [--limit <n>] [--json]
@@ -160,7 +162,7 @@ Imported Skills include their `namespace` in results — this is the value to pa
 
 <Accordion title="info — Read a Skill without installing it">
 
-Shows a Skill's full `SKILL.md` body, metadata (install count, tags, allowed tools, source), and optionally its artifact file listing. No Token required.
+Shows a Skill's full `SKILL.md` body, metadata (install count, tags, allowed tools, source), and optionally its artifact file listing.
 
 ```bash
 skillset info <name> [--files] [--json]
@@ -280,7 +282,7 @@ skillset skills install code-review --agent claude-code --scope project --json
 
 **URL installs and Submissions**
 
-When you install from a URL, the CLI clones the repository using your own `git` credentials. Any repository you can clone works — private ones included, over HTTPS or SSH. After installation, if you are logged in, the Skill is automatically submitted to the Registry for Admin approval (Settings → Submissions).
+When you install from a URL, the CLI clones the repository using your own `git` credentials. Any repository you can clone works — private ones included, over HTTPS or SSH. A URL install needs no login. After installation, if you are logged in, the Skill is automatically submitted to the Registry for Admin approval (Settings → Submissions).
 
 Until approved, `skillset update` reports the Skill as `pending`. Once approved, `update` switches it to the Registry's copy.
 
@@ -292,7 +294,7 @@ A project holds one `.agents/skills/<name>` directory regardless of how many pub
 
 <Accordion title="mcp install — Install an MCP Server into this project">
 
-Installs an MCP Server from the Registry by writing (or merging) its configuration into the project's `.mcp.json`. MCP Servers install at project scope only. Reads need no Token.
+Installs an MCP Server from the Registry by writing (or merging) its configuration into the project's `.mcp.json`. MCP Servers install at project scope only.
 
 ```bash
 skillset mcp install <name> [--namespace <ns>] [--force] [--json]
@@ -314,7 +316,7 @@ skillset mcp install io.github.modelcontextprotocol/server-everything
 
 <Accordion title="plugins install — Install a Plugin for an agent">
 
-Installs a Plugin from the Registry for one of the agents it supports: the agents whose manifest it holds (`.claude-plugin`, `.cursor-plugin`, `.codex-plugin`). Reads need no Token.
+Installs a Plugin from the Registry for one of the agents it supports: the agents whose manifest it holds (`.claude-plugin`, `.cursor-plugin`, `.codex-plugin`).
 
 ```bash
 skillset plugins install <name> [--agent <id>] [--namespace <ns>] [--json]

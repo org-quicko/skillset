@@ -26,7 +26,9 @@ npx @in-org-quicko/skillset-cli <command>
 
 ## Authenticate against a Registry
 
-Every Registry requires a Token for write operations (publishing). Read operations — searching, browsing, and installing — work without a Token, but you still need to tell the CLI which Registry to talk to.
+Every command that contacts a Registry needs a Token: searching, reading, listing, installing, updating, and publishing. Log in once before you use them. `skillset remove`, `skillset list --offline`, and an install from a GitHub or GitLab URL contact no Registry, so they work without a login.
+
+If the Registry rejects your Token because it has expired or been revoked, the CLI names the Registry and tells you to run `skillset login --registry <url>` again.
 
 Mint a Token from the Registry's web interface (your profile → **Tokens**), then run:
 
@@ -93,4 +95,4 @@ The CLI resolves your identity from the Registry and prints:
 - Your email address and role
 - The Registry URL the session is authenticated against
 
-If no Registry is configured at all, `whoami` exits with an error directing you to run `skillset login` or set `SKILLSET_REGISTRY`.
+If you are not logged in, `whoami` exits with an error directing you to run `skillset login --registry <url>` or set `SKILLSET_REGISTRY` and `SKILLSET_TOKEN`.

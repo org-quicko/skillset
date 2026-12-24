@@ -15,10 +15,10 @@ SKILLSET_REGISTRY=https://skills.example.com
 SKILLSET_TOKEN=sk_live_…
 ```
 
-`SKILLSET_REGISTRY` and `SKILLSET_TOKEN` take precedence over whatever `skillset login` stored on disk. You can mix them: setting only `SKILLSET_REGISTRY` points the CLI at that Registry while leaving Token resolution to the stored config (or omitting auth entirely for read-only commands).
+`SKILLSET_REGISTRY` and `SKILLSET_TOKEN` take precedence over whatever `skillset login` stored on disk. You can mix them with the stored config: `SKILLSET_TOKEN` alone replaces the stored Token, and `SKILLSET_REGISTRY` alone keeps the stored Token only when it names the same Registry. A stored Token is never sent to a different Registry.
 
 <Note>
-  Catalog reads — `search`, `info`, `list`, `update` — do not require a Token. You only need `SKILLSET_TOKEN` for write operations (`publish`) and for submitting URL-installed Skills.
+  Every command that contacts the Registry needs a Token, so set both variables for reads such as `search`, `install`, and `update`, not only for `publish`. An install from a GitHub or GitLab URL works without one, but the Skill is then not submitted to the Registry.
 </Note>
 
 ## Machine-readable output with `--json`
