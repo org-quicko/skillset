@@ -166,10 +166,15 @@ The marketplace needs a Token, so `claude plugin marketplace add <url>` fails wi
 - `headersHelper` is a command that prints one JSON object of headers. It needs Claude Code 2.1.238 or later. Set `SKILLSET_TOKEN` to a [Token](/auth/tokens) in the environment Claude Code starts in.
 - A fixed `headers` object works too, but Claude Code does not expand `${VAR}` in it, so the Token must be written into the file.
 
-The entry applies after one new Claude Code session starts. Then:
+To apply the entry, set `SKILLSET_TOKEN` and run this command once. It is the reliable way: a short non-interactive run does not apply the entry without the variable in front.
 
 ```bash
-claude plugin marketplace update skillset
+CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 claude --setting-sources user -p /usage
+```
+
+A new interactive Claude Code session also applies it. Then install:
+
+```bash
 claude plugin install code-review-suite@skillset
 ```
 
@@ -177,16 +182,23 @@ Cursor and Codex cannot read a marketplace from a URL, so the Registry serves no
 
 ### If you added the marketplace before it needed a Token
 
-This applies whether you added it yourself or an earlier CLI did. Installed Plugins stay enabled, but they get no updates until you do one of these:
+Installed Plugins stay enabled, but Claude Code cannot update them from the marketplace without a Token. What to do depends on how you installed them.
 
-- Add the settings entry above, and start a new Claude Code session.
-- Move to the CLI: remove the Plugin and the marketplace from Claude Code, then install again.
+**With an older Skillset CLI.** `skillset plugins update` does not move these Plugins. It reports each one and gives the two commands to run: uninstall the old copy, then install with the CLI.
 
 ```bash
-claude plugin uninstall code-review-suite@skillset
-claude plugin marketplace remove skillset
+claude plugin uninstall code-review-suite@skillset --keep-data
 skillset plugins install code-review-suite --agent claude-code
 ```
+
+`skillset` after the `@` is the marketplace's name in this example. Run `claude plugin list` to see yours. Do not leave out `@<marketplace>`: without it, Claude Code removes any Plugin of that name.
+
+The new install turns the Plugin on, also if you had disabled the old copy. Saved data and settings are not carried over to it.
+
+**With `claude plugin install`.** The CLI has no record of these Plugins, so it says nothing about them. Do one of these:
+
+- Add the settings entry above, and apply it as shown.
+- Uninstall the Plugin and install it with the CLI, with the same two commands as above.
 
 ### Marketplace settings
 
