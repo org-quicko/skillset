@@ -31,8 +31,11 @@ download it, which is the catalog by another route (ADR-0030 rejected this for t
 - The CLI and the MCP server need a Token to search and install.
 - Claude Code sends a Token to a URL marketplace only through `headers` or `headersHelper` on
   that marketplace's `extraKnownMarketplaces` entry in user settings. These headers also go to
-  archive URLs on the same origin. `claude plugin marketplace add` has no header option. How
-  Users are told to set this up is not decided here.
+  archive URLs on the same origin. `claude plugin marketplace add` has no header option.
+- So `skillset plugins install` and `skillset plugins update` always download the Plugin with the
+  Token into the local `skillset-local` marketplace, for every Registry. The Registry's own
+  marketplace and its archives stay behind the same requirement, for a User who declares it in
+  their settings.
 - Artifact bytes are served with `Cache-Control: private, no-store`, so that a shared cache
   cannot hand them to a caller who never authenticated.
 - A User whose generated password is still pending replacement cannot read the catalog until it

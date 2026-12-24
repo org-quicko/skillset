@@ -96,7 +96,7 @@ A Plugin is never versioned side by side: publishing it again replaces it (ADR-0
 - **From repository** — for a Plugin Imported from GitHub or GitLab, reads the latest from the repository it came from and finds the Plugin's folder again by the name in its manifest (ADR-0046).
 - **Drag and drop** — a new copy of the Plugin's folder. An Imported Plugin keeps its Source, so it stays in its Namespace.
 
-The new files must name the same Plugin; a folder with a different `name` is refused, because it would publish a second Plugin. Once published, the Claude Code marketplace lists the new version straight away, and `skillset plugins update` picks it up for every agent. The CLI's `skillset publish <dir>` republishes a Plugin from disk the same way.
+The new files must name the same Plugin; a folder with a different `name` is refused, because it would publish a second Plugin. Once published, the Registry's marketplace lists the new version straight away, and `skillset plugins update` picks it up for every agent. The CLI's `skillset publish <dir>` republishes a Plugin from disk the same way.
 
 ## Supported agents
 
@@ -120,9 +120,9 @@ skillset plugins install code-review-suite
 skillset plugins install code-review-suite --agent cursor
 ```
 
-Each agent installs differently:
+Sign the CLI in first (`skillset login`): the download needs a Token. Each agent installs differently:
 
-- **Claude Code:** when the Registry is served over HTTPS on a public host, the CLI adds its hosted marketplace (`claude plugin marketplace add <registry>/.claude-plugin/marketplace.json`) and runs `claude plugin install <name>@<marketplace>`, and Claude Code downloads the Plugin itself. Anywhere else (plain HTTP, `localhost`, a private address), Claude Code refuses the hosted marketplace's archives, so the CLI downloads the Plugin into a local marketplace at `~/.claude/plugins/local/skillset/`, adds that, and runs `claude plugin install <name>@skillset-local`.
+- **Claude Code:** the CLI downloads the Plugin into a local marketplace at `~/.claude/plugins/local/skillset/`, adds that marketplace to Claude Code, and runs `claude plugin install <name>@skillset-local`.
 - **Cursor:** the CLI downloads the Plugin and copies it to `~/.cursor/plugins/local/<name>/`. Restart Cursor, or run "Developer: Reload Window", to load it.
 - **Codex:** the CLI downloads the Plugin into a local Skillset marketplace at `~/.agents/plugins/local/skillset/`, adds that marketplace to Codex, and runs `codex plugin add <name>@skillset`.
 
@@ -144,21 +144,56 @@ A Plugin counts as new when its manifest version or its publish time changes, so
 
 ## Marketplace
 
-The Registry serves a Claude Code marketplace at `/.claude-plugin/marketplace.json`. It lists every Plugin that supports Claude Code, as entries with `archive` sources, so Claude Code can install from it without the `skillset` CLI:
+The CLI is the main way to install a Plugin in Claude Code. The Registry also serves a Claude Code marketplace at `/.claude-plugin/marketplace.json`, for people who want to install with Claude Code itself. It lists every Plugin that supports Claude Code, as entries with `archive` sources.
+
+The marketplace needs a Token, so `claude plugin marketplace add <url>` fails with `401`: the command cannot send one. Declare the marketplace in `~/.claude/settings.json` instead. The Registry must be served over HTTPS.
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "skillset": {
+      "source": {
+        "source": "url",
+        "url": "https://skills.example.com/.claude-plugin/marketplace.json",
+        "headersHelper": "printf '{\"Authorization\":\"Bearer %s\"}' \"$SKILLSET_TOKEN\""
+      }
+    }
+  }
+}
+```
+
+- The entry's key (`skillset` here) must be the marketplace's name, as **Settings → Marketplace** shows it.
+- `headersHelper` is a command that prints one JSON object of headers. It needs Claude Code 2.1.238 or later. Set `SKILLSET_TOKEN` to a [Token](/auth/tokens) in the environment Claude Code starts in.
+- A fixed `headers` object works too, but Claude Code does not expand `${VAR}` in it, so the Token must be written into the file.
+
+The entry applies after one new Claude Code session starts. Then:
 
 ```bash
-claude plugin marketplace add https://skills.example.com/.claude-plugin/marketplace.json
+claude plugin marketplace update skillset
 claude plugin install code-review-suite@skillset
 ```
 
 Cursor and Codex cannot read a marketplace from a URL, so the Registry serves none for them; `skillset plugins install` is how they install. MCP Servers are never listed, because the Registry has no bytes to point at for them.
+
+### If you added the marketplace before it needed a Token
+
+This applies whether you added it yourself or an earlier CLI did. Installed Plugins stay enabled, but they get no updates until you do one of these:
+
+- Add the settings entry above, and start a new Claude Code session.
+- Move to the CLI: remove the Plugin and the marketplace from Claude Code, then install again.
+
+```bash
+claude plugin uninstall code-review-suite@skillset
+claude plugin marketplace remove skillset
+skillset plugins install code-review-suite --agent claude-code
+```
 
 ### Marketplace settings
 
 Admins edit the marketplace's details in **Settings → Marketplace**: its name, owner, owner email, and description. The name is what Claude Code users type after the `@` (`claude plugin install <plugin>@<name>`) and must be kebab-case. Which Plugins it lists always follows what is published.
 
 <Warning>
-  Renaming the marketplace breaks installs that used the old name. Users have to add the marketplace again and reinstall its plugins under the new name.
+  Renaming the marketplace breaks installs that used the old name. Users who declared it in their settings have to rename the entry and reinstall its plugins under the new name.
 </Warning>
 
 The details are also available to Admins over the API at `GET` and `PUT /api/marketplace/settings`.
