@@ -1,5 +1,8 @@
 # Identity Providers Keyed by Email, Several at Once
 
+> **Partly superseded by ADR-0047.** A `reader` can read the catalog and a stranger cannot, so
+> the reasoning below that a `reader` gains nothing over an anonymous visitor no longer holds.
+
 > **Partly superseded by ADR-0016, ADR-0017, ADR-0018, and ADR-0021.** The identity model below is
 > unchanged and still governs: a login is matched by verified email, there is no
 > `user_identities` table, an auto-created User is always a `reader`, and password login stays as

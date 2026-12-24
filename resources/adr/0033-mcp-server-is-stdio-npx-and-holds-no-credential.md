@@ -1,5 +1,9 @@
 # The MCP Server Is Stdio, Distributed by `npx`, and Holds No Credential
 
+> **Partly superseded by ADR-0035 and ADR-0047.** The server holds a Token, and reads are no
+> longer open: it cannot search or install without one. That it runs locally over stdio, fetched
+> by `npx`, is unchanged.
+
 A new workspace, `@in-org-quicko/skillset-mcp`, serves the Registry over the Model Context Protocol so a coding
 Agent can search for a Skill without its User running `skillset` or a terminal at all. It runs over
 **stdio**, on the User's own machine, fetched fresh by `npx` on every cold start rather than

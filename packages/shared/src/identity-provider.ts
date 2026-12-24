@@ -15,8 +15,9 @@ export const IDENTITY_PROVIDER_KINDS = IdentityProviderKindSchema.options;
 
 /**
  * What an unauthenticated visitor sees on the login page: enough to draw a
- * button and start a flow, and nothing else. Reads need no identity
- * (ADR-0013), so this shape is public and must never grow a secret.
+ * button and start a flow, and nothing else. A signed-out visitor reads it
+ * before logging in, so this shape is public (ADR-0047) and must never grow a
+ * secret.
  */
 export const PublicIdentityProviderSchema = z.object({
   kind: IdentityProviderKindSchema,

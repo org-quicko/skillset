@@ -1,5 +1,8 @@
 # The MCP Server Gets an Optional Token, Scoped to `publish_skill`
 
+> **Partly superseded by ADR-0047.** The Token is no longer only for `publish_skill`: catalog
+> reads need it too.
+
 `publish_skill` lets an Agent publish a Skill from the current project straight to the Registry,
 the missing counterpart to `search_skills` and `install_skills` (spec, "Publishing"). Publishing needs a
 writer Token (ADR-0009 requires the same compliant frontmatter this checks locally; the Registry's
