@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
+import { authenticatedFetch } from "../src/registry-fetch.js";
 import { publishSkill, type PublishSkillDeps } from "../src/tools/publish-skill.js";
 import { jsonResponse, stubFetch } from "./helpers.js";
 
@@ -66,12 +67,13 @@ function storagePath(url: string): string {
 }
 
 function baseDeps(overrides: Partial<PublishSkillDeps> & Pick<PublishSkillDeps, "fetchImpl" | "cwd">): PublishSkillDeps {
-  return { registry: REGISTRY, token: "writer-token", env: {}, ...overrides };
+  const fetchImpl = authenticatedFetch(overrides.fetchImpl, { registry: REGISTRY, token: "writer-token" });
+  return { registry: REGISTRY, env: {}, ...overrides, fetchImpl };
 }
 
 /**
  * `path` is chosen by the *model*, and everything below it is uploaded to a
- * Registry whose reads are unauthenticated — so an escape is a way to publish
+ * Registry every User can read — so an escape is a way to publish
  * `~/.ssh` to the whole team, and a prompt injection inside a Skill the Agent
  * just installed is enough to ask for one (ISSUE-12).
  */
@@ -214,7 +216,9 @@ describe("publishSkill", () => {
       });
       // The metadata PUT, then one PUT per file — and nothing for the excluded `node_modules` tree.
       expect(calls).toHaveLength(3);
-      expect(calls[0]?.init?.headers).toMatchObject({ authorization: "Bearer writer-token" });
+      const sent = calls.map((call) => new Headers(call.init?.headers).get("authorization"));
+      // The Token goes to the Registry, never to the presigned storage URLs.
+      expect(sent).toEqual(["Bearer writer-token", null, null]);
       expect([...uploaded.keys()].sort()).toEqual(["SKILL.md", "scripts/helper.sh"]);
       expect(uploaded.get("scripts/helper.sh")).toBe(HELPER_SH);
     } finally {
@@ -255,7 +259,7 @@ describe("publishSkill", () => {
         jsonResponse(403, { error: { code: "forbidden", message: "Your role (reader) does not allow this." } }),
       );
 
-      await expect(publishSkill(baseDeps({ fetchImpl, cwd: skillDir, token: "reader-token" }))).rejects.toThrow(
+      await expect(publishSkill(baseDeps({ fetchImpl, cwd: skillDir }))).rejects.toThrow(
         /not allowed to publish — publishing needs the writer role or higher/,
       );
     } finally {
@@ -270,7 +274,7 @@ describe("publishSkill", () => {
         jsonResponse(401, { error: { code: "unauthorized", message: "Token rejected." } }),
       );
 
-      await expect(publishSkill(baseDeps({ fetchImpl, cwd: skillDir, token: "stale-token" }))).rejects.toThrow(/Token rejected/);
+      await expect(publishSkill(baseDeps({ fetchImpl, cwd: skillDir }))).rejects.toThrow(/rejected the Token/);
     } finally {
       await rm(skillDir, { recursive: true, force: true });
     }

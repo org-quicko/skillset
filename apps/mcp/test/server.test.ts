@@ -87,7 +87,7 @@ describe("search tools' results match their output schemas", () => {
   it.each(["search_skills", "search_plugins", "search_mcp_servers"])("%s", async (tool) => {
     const { fetch: fetchImpl } = stubFetch(() => jsonResponse(200, { items: [entry], page: 1, page_size: 10, total: 1 }));
     const server = createServer(
-      { registry: "https://registry.example", scope: "project", agentId: undefined, logLevel: "warn", token: undefined, tokenSource: "none" },
+      { registry: "https://registry.example", scope: "project", agentId: undefined, logLevel: "warn", token: "secret", tokenSource: "environment" },
       fetchImpl,
       noopLogger,
       { cwd: process.cwd(), env: {}, homeDir: process.cwd() },

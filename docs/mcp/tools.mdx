@@ -8,7 +8,7 @@ The Skillset MCP server exposes seven tools split across two groups — Registry
 
 ## Registry tools
 
-These tools communicate with the remote Registry. Catalog reads (`search_skills`, `read_skill`) require no Token and send no `Authorization` header. `install_skills` also requires no credential. Only `publish_skill` requires a writer Token.
+These tools communicate with the remote Registry. Every one of them needs a Token (`SKILLSET_TOKEN`), and `publish_skill` needs one with the writer role.
 
 ---
 

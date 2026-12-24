@@ -7,6 +7,7 @@ import { runCommand, type RunCommand } from "@in-org-quicko/skillset-installer";
 import type { McpConfig } from "./config.js";
 import { resolveAgent } from "./detect-agent.js";
 import type { Logger } from "./logger.js";
+import { authenticatedFetch, NO_TOKEN_MESSAGE } from "./registry-fetch.js";
 import {
   completeSkillName,
   completeTagName,
@@ -401,7 +402,8 @@ const InstallMcpServerOutputSchema = {
  * Builds this server's `McpServer` instance and registers its tools.
  *
  * @param config - The resolved `--registry`/`--scope`/`--agent`/`--log-level`/`--token` configuration.
- * @param fetchImpl - The `fetch` implementation every tool sends its requests with.
+ * @param fetchImpl - The `fetch` implementation every tool sends its requests with. Registry
+ * requests go out through {@link authenticatedFetch}, which adds the Token.
  * @param logger - Where to write diagnostics; never stdout (see {@link Logger}).
  * @param ctx - The project root, environment, and home directory `install_skills` and
  * `publish_skill` resolve paths against, and that Agent detection reads its signals from.
@@ -412,9 +414,9 @@ const InstallMcpServerOutputSchema = {
  * This is the one part of the SDK wiring not covered by a unit test at the same rigor as
  * {@link searchSkills}, {@link installSkills}, and `publishSkill` themselves — the acceptance bar
  * here is that each *handler* is a plain, independently-testable function, which their own
- * test files already cover. `publish_skill` is the one tool that writes to the Registry, and
- * the one this server needs a Token for at all (ADR-0035) — every other tool still sends no
- * `authorization` header (ADR-0013). The Agent is detected lazily on the first `install_skills`
+ * test files already cover. Every Registry request needs the Token; without one the server
+ * still starts and lists its tools, and a tool that contacts the Registry fails naming
+ * `SKILLSET_TOKEN`. The Agent is detected lazily on the first `install_skills`
  * call — the client's identity is not known until after `initialize` — and cached for the
  * rest of the connection.
  *
@@ -450,6 +452,8 @@ export function createServer(
     { name: "skillset-mcp", version: pkg.version, title: "Skillset Skill Catalog" },
     { instructions: SERVER_INSTRUCTIONS },
   );
+
+  const registryFetch = authenticatedFetch(fetchImpl, config);
 
   // Resolved once, lazily: the client's identity is only known after the `initialize`
   // handshake, and no tool that needs an Agent — `install_skills`, `update_skills`,
@@ -491,7 +495,7 @@ export function createServer(
     },
     async ({ query, tag, limit, cursor }) => {
       logger.debug(`search_skills query=${query} tag=${tag ?? ""} limit=${limit ?? ""} cursor=${cursor ?? ""}`);
-      const results = await searchSkills(fetchImpl, config.registry, { query, tag, limit, cursor });
+      const results = await searchSkills(registryFetch, config.registry, { query, tag, limit, cursor });
       return {
         content: [{ type: "text", text: JSON.stringify(results) }],
         structuredContent: { ...results },
@@ -521,7 +525,7 @@ export function createServer(
     async ({ names, overwrite }) => {
       logger.debug(`install_skills names=${names.join(",")} overwrite=${overwrite ?? false}`);
       const result = await installSkills(
-        { fetchImpl, registry: config.registry, ctx, scope: config.scope, detection: resolveDetection(), overwrite: overwrite ?? false },
+        { fetchImpl: registryFetch, registry: config.registry, ctx, scope: config.scope, detection: resolveDetection(), overwrite: overwrite ?? false },
         names,
       );
       return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: { ...result } };
@@ -556,22 +560,11 @@ export function createServer(
       // sitting at this machine can act on, and an isError result is where that distinction
       // between "tell the Agent" and "tell the User through the Agent" belongs.
       if (!config.token) {
-        return {
-          isError: true,
-          content: [
-            {
-              type: "text",
-              text:
-                "publish_skill needs a writer Token, and none is configured on this server. Tell the User to set " +
-                "--token <token> or the SKILLSET_TOKEN environment variable and restart this MCP server — that is " +
-                "not something this tool call can do on its own.",
-            },
-          ],
-        };
+        return { isError: true, content: [{ type: "text", text: NO_TOKEN_MESSAGE }] };
       }
       try {
         const result = await publishSkill(
-          { fetchImpl, registry: config.registry, token: config.token, cwd: ctx.cwd, env: ctx.env },
+          { fetchImpl: registryFetch, registry: config.registry, cwd: ctx.cwd, env: ctx.env },
           { path, url, name },
         );
         return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: { ...result } };
@@ -600,7 +593,7 @@ export function createServer(
     },
     async ({ name }) => {
       logger.debug(`read_skill name=${name}`);
-      const skill = await readSkill(fetchImpl, config.registry, name);
+      const skill = await readSkill(registryFetch, config.registry, name);
       return { content: [{ type: "text", text: JSON.stringify(skill) }], structuredContent: { skill } };
     },
   );
@@ -621,7 +614,7 @@ export function createServer(
     },
     async () => {
       logger.debug("installed_skills");
-      const skills = await installedSkills({ fetchImpl, registry: config.registry, ctx, scope: config.scope });
+      const skills = await installedSkills({ fetchImpl: registryFetch, registry: config.registry, ctx, scope: config.scope });
       return { content: [{ type: "text", text: JSON.stringify(skills) }], structuredContent: { skills } };
     },
   );
@@ -643,7 +636,7 @@ export function createServer(
     async ({ names, force }) => {
       logger.debug(`update_skills names=${names?.join(",") ?? "(all)"} force=${force ?? false}`);
       const result = await updateSkills(
-        { fetchImpl, registry: config.registry, ctx, scope: config.scope, detection: resolveDetection() },
+        { fetchImpl: registryFetch, registry: config.registry, ctx, scope: config.scope, detection: resolveDetection() },
         { names, force },
       );
       return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: { ...result } };
@@ -670,7 +663,7 @@ export function createServer(
     },
   );
 
-  const pluginDeps = { fetchImpl, registry: config.registry, ctx, run };
+  const pluginDeps = { fetchImpl: registryFetch, registry: config.registry, ctx, run };
 
   server.registerTool(
     "search_plugins",
@@ -688,7 +681,7 @@ export function createServer(
     },
     async ({ query, tag, limit, cursor }) => {
       logger.debug(`search_plugins query=${query ?? ""} tag=${tag ?? ""} limit=${limit ?? ""} cursor=${cursor ?? ""}`);
-      const results = await searchPlugins(fetchImpl, config.registry, { query, tag, limit, cursor });
+      const results = await searchPlugins(registryFetch, config.registry, { query, tag, limit, cursor });
       return { content: [{ type: "text", text: JSON.stringify(results) }], structuredContent: { ...results } };
     },
   );
@@ -710,7 +703,7 @@ export function createServer(
     },
     async ({ query, tag, limit, cursor }) => {
       logger.debug(`search_mcp_servers query=${query ?? ""} tag=${tag ?? ""} limit=${limit ?? ""} cursor=${cursor ?? ""}`);
-      const results = await searchMcpServers(fetchImpl, config.registry, { query, tag, limit, cursor });
+      const results = await searchMcpServers(registryFetch, config.registry, { query, tag, limit, cursor });
       return { content: [{ type: "text", text: JSON.stringify(results) }], structuredContent: { ...results } };
     },
   );
@@ -782,8 +775,8 @@ export function createServer(
   server.registerResource(
     "skill",
     new ResourceTemplate("skillset://skills/{name}", {
-      list: async () => ({ resources: await listSkillResources(fetchImpl, config.registry) }),
-      complete: { name: (value) => completeSkillName(fetchImpl, config.registry, value) },
+      list: async () => ({ resources: await listSkillResources(registryFetch, config.registry) }),
+      complete: { name: (value) => completeSkillName(registryFetch, config.registry, value) },
     }),
     {
       title: "Skillset Skill",
@@ -794,7 +787,7 @@ export function createServer(
     },
     async (uri, variables: Variables) => {
       const skillName = resourceVariable(variables, "name");
-      const { body } = await readSkillResource(fetchImpl, config.registry, skillName);
+      const { body } = await readSkillResource(registryFetch, config.registry, skillName);
       return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: body }] };
     },
   );
@@ -802,8 +795,8 @@ export function createServer(
   server.registerResource(
     "tag",
     new ResourceTemplate("skillset://tags/{tag}", {
-      list: async () => ({ resources: await listTagResources(fetchImpl, config.registry) }),
-      complete: { tag: (value) => completeTagName(fetchImpl, config.registry, value) },
+      list: async () => ({ resources: await listTagResources(registryFetch, config.registry) }),
+      complete: { tag: (value) => completeTagName(registryFetch, config.registry, value) },
     }),
     {
       title: "Skillset Tag",
@@ -812,7 +805,7 @@ export function createServer(
     },
     async (uri, variables: Variables) => {
       const tagName = resourceVariable(variables, "tag");
-      const { skills } = await readTagResource(fetchImpl, config.registry, tagName);
+      const { skills } = await readTagResource(registryFetch, config.registry, tagName);
       return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(skills) }] };
     },
   );

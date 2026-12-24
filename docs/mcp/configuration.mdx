@@ -8,13 +8,7 @@ The Skillset MCP server is configured entirely through command-line flags and en
 
 ## Running with npx
 
-No installation is required. Pass `--registry` with your Registry's URL and the server is ready:
-
-```sh
-npx @in-org-quicko/skillset-mcp --registry https://your-registry.example
-```
-
-For hosts where the Token is needed (i.e. you want `publish_skill` to work), pass it through the environment rather than the flag:
+No installation is required. Pass `--registry` with your Registry's URL, and pass your Token through the environment rather than the flag:
 
 ```sh
 SKILLSET_TOKEN=<token> npx @in-org-quicko/skillset-mcp --registry https://your-registry.example
@@ -26,20 +20,7 @@ SKILLSET_TOKEN=<token> npx @in-org-quicko/skillset-mcp --registry https://your-r
 
 ## MCP client config
 
-Add the server to your MCP host's config file using `skill-registry` (or any key that does not contain the word `skillset`) as the server key:
-
-```json
-{
-  "mcpServers": {
-    "skill-registry": {
-      "command": "npx",
-      "args": ["-y", "@in-org-quicko/skillset-mcp", "--registry", "https://your-registry.example"]
-    }
-  }
-}
-```
-
-To enable publishing, pass the Token through `env` rather than `args`:
+Add the server to your MCP host's config file using `skill-registry` (or any key that does not contain the word `skillset`) as the server key. Pass the Token through `env` rather than `args`:
 
 ```json
 {
@@ -55,6 +36,8 @@ To enable publishing, pass the Token through `env` rather than `args`:
 }
 ```
 
+The Registry answers no anonymous read, so every tool that contacts it needs the Token. Without one the server still starts and lists its tools, and each of those tools says to set `SKILLSET_TOKEN`. `remove_skills` works without it.
+
 <Warning>
   **Naming collision.** Never use a server key that contains the substring `skillset` — not `skillset`, not `skillset-registry`, not `my-skillset`. Some hosts (observed on Claude Code / Cowork) reserve that string internally and refuse to start any server registered under it, logging "Its name collides with a reserved internal server name." Use `skill-registry` or any other name that avoids the substring entirely.
 </Warning>
@@ -66,7 +49,7 @@ To enable publishing, pass the Token through `env` rather than `args`:
 </ParamField>
 
 <ParamField path="--token <secret>" type="string">
-  A writer Token minted in the Registry. Required only for `publish_skill` — all read and install operations send no `Authorization` header and work without a Token. Can also be set via `SKILLSET_TOKEN`; the flag takes precedence. Prefer the environment variable to avoid exposing the secret in the process list and in `.mcp.json`.
+  A Token minted in the Registry. Every tool that contacts the Registry needs it, and `publish_skill` needs one with the writer role. Can also be set via `SKILLSET_TOKEN`; the flag takes precedence. Prefer the environment variable to avoid exposing the secret in the process list and in `.mcp.json`.
 </ParamField>
 
 <ParamField path="--scope <project|user>" type="string" default="project">
@@ -105,12 +88,12 @@ This compiles `dist/cli.js` with every dependency inlined and packs it into a si
 Open the resulting `.mcpb` file with your host's extension installer. The installer will prompt for two settings declared in the manifest:
 
 - **Registry URL** (required) — the Skillset Registry the server should talk to
-- **Token** (optional) — a writer Token, needed only if you want `publish_skill` to work
+- **Token** (required) — a Token from the Registry; use one with the writer role if you want `publish_skill` to work
 
 The bundle runs the server with `--scope user`, so `install_skills` installs Skills to your home directory, not to a project.
 
 <Note>
-  **The extension will not activate until you fill in the Registry URL.** A host that requires configuration (Claude Desktop, at least) installs the bundle but leaves it disabled until its required settings are supplied. If the model never sees the tools, check the host's logs for "has missing required configuration, not enabling automatically" — then open the extension's own settings panel (not the chat) and enter the Registry URL there. No chat message can enable a disabled extension.
+  **The extension will not activate until you fill in the Registry URL and the Token.** A host that requires configuration (Claude Desktop, at least) installs the bundle but leaves it disabled until its required settings are supplied. If the model never sees the tools, check the host's logs for "has missing required configuration, not enabling automatically" — then open the extension's own settings panel (not the chat) and enter both there. No chat message can enable a disabled extension.
 </Note>
 
 ### Bundle vs npx

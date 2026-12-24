@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { zipSync } from "fflate";
 import { type AgentId, SkillSchema } from "@in-org-quicko/skillset-shared";
 import { installSkills, buildFallbackOutcome, type InstallSkillOutcome, type InstallSkillsDeps } from "../src/tools/install-skills.js";
-import { jsonResponse, stubFetch, type RecordedCall } from "./helpers.js";
+import { jsonResponse, stubFetch } from "./helpers.js";
 
 const encoder = new TextEncoder();
 const REGISTRY = "https://registry.example";
@@ -146,18 +146,6 @@ describe("installSkills — a normal install", () => {
     });
   });
 
-  it("sends no authorization header on any request", async () => {
-    await withTempRoots(async ({ cwd, homeDir }) => {
-      const { fetch: fetchImpl, calls } = stubRegistry();
-
-      await installSkillsOutcomes(baseDeps({ fetchImpl, ctx: { cwd, env: {}, homeDir } }), ["code-review"]);
-
-      expect(calls.length).toBeGreaterThan(0);
-      for (const call of calls as RecordedCall[]) {
-        expect(call.init?.headers).toBeUndefined();
-      }
-    });
-  });
 });
 
 describe("installSkills — batching", () => {

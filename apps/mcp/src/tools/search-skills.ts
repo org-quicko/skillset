@@ -98,8 +98,7 @@ async function resolveTagId(fetchImpl: typeof fetch, registryUrl: string, name: 
  *
  * @remarks
  * A thin projection of `GET /resources`, filtered to the `skill` Kind; {@link searchPlugins}
- * and {@link searchMcpServers} do the same for the other two. Sends no `authorization` header: the Registry's reads need none (ADR-0013),
- * and this server holds no credential to send.
+ * and {@link searchMcpServers} do the same for the other two. `fetchImpl` carries the Token.
  *
  * Two things here exist because the caller is an Agent rather than a browser. `query` is
  * optional, so "what Skills does this team have?" is answerable at all — there is no other
