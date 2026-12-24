@@ -61,35 +61,25 @@ Authorization: Bearer <secret>
 
 ## Using a Token with the MCP server
 
-Pass the Token directly to the MCP server at startup, or set `SKILLSET_TOKEN` in the environment where the server runs:
+Set `SKILLSET_TOKEN` in the environment where the server runs, or in the `env` block of the MCP client config. Do not pass the Token in `args`: it then shows in the process list, and in a config file that is often checked in.
 
 <CodeGroup>
 
-```bash CLI flag
-npx -y @in-org-quicko/skillset-mcp --registry https://skills.example.com --token <secret>
+```bash Environment variable
+export SKILLSET_TOKEN=<secret>
+npx -y @in-org-quicko/skillset-mcp --registry https://skills.example.com
 ```
 
 ```json MCP client config
 {
   "mcpServers": {
-    "skillset": {
+    "skill-registry": {
       "command": "npx",
-      "args": [
-        "-y",
-        "@in-org-quicko/skillset-mcp",
-        "--registry",
-        "https://skills.example.com",
-        "--token",
-        "<secret>"
-      ]
+      "args": ["-y", "@in-org-quicko/skillset-mcp", "--registry", "https://skills.example.com"],
+      "env": { "SKILLSET_TOKEN": "<secret>" }
     }
   }
 }
-```
-
-```bash Environment variable
-export SKILLSET_TOKEN=<secret>
-npx -y @in-org-quicko/skillset-mcp --registry https://skills.example.com
 ```
 
 </CodeGroup>
