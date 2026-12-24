@@ -68,12 +68,14 @@ export interface PluginInstallReport {
 export const CODEX_MARKETPLACE_NAME = "skillset";
 
 /**
- * The marketplace name of the local Claude Code marketplace the CLI writes when the Registry's
- * hosted one cannot be used. Not `skillset`, so it never collides with the hosted marketplace.
+ * The marketplace name of the local Claude Code marketplace Skillset writes. Not `skillset`, so it
+ * never collides with the Registry's hosted marketplace.
  */
 export const CLAUDE_LOCAL_MARKETPLACE_NAME = "skillset-local";
 
-/** Whether to install a Plugin afresh, or update one already installed from the same place. */
+/**
+ * `update` for a Plugin that must already be installed; `install` for one that may or may not be.
+ */
 export type PluginInstallMode = "install" | "update";
 
 /** One `plugins` entry of the local Claude Code marketplace file. */
@@ -176,64 +178,6 @@ async function readCodexMarketplace(path: string): Promise<CodexMarketplace> {
   }
 }
 
-/** Where the Claude Code marketplace is, and which Plugin in it to install. */
-export interface ClaudeHostedTarget {
-  /** The Registry's hosted marketplace URL, e.g. `https://skills.acme.com/.claude-plugin/marketplace.json`. */
-  marketplaceUrl: string;
-  /** The marketplace's `name`, as the Registry serves it. */
-  marketplaceName: string;
-  /** The Plugin's entry name in it, from `claudeMarketplaceEntryName`. */
-  entry: string;
-}
-
-/**
- * Installs or updates a Plugin for Claude Code from the Registry's hosted marketplace.
- *
- * @remarks
- * Claude Code reads the marketplace straight from its URL and downloads the
- * Plugin itself, so nothing is written here. Installing adds the marketplace
- * (or refreshes it when already added) and runs `claude plugin install`;
- * updating refreshes it and runs `claude plugin update`. Claude Code only
- * accepts this over HTTPS on a public host.
- *
- * @param context - The home directory and how to run `claude`.
- * @param target - The marketplace URL and name, and the Plugin's entry in it.
- * @param mode - `install`, or `update` for a Plugin already installed from it.
- * @returns The commands run.
- * @throws Error when `claude` is not on PATH, or naming the command and its output when one fails.
- * @example
- * ```ts
- * await installClaudeCodePluginHosted(context, {
- *   marketplaceUrl: "https://skills.acme.com/.claude-plugin/marketplace.json",
- *   marketplaceName: "skillset",
- *   entry: "review-suite",
- * }, "install");
- * ```
- */
-export async function installClaudeCodePluginHosted(
-  context: PluginInstallContext,
-  target: ClaudeHostedTarget,
-  mode: PluginInstallMode,
-): Promise<PluginInstallReport> {
-  const commands: string[] = [];
-  const plugin = `${target.entry}@${target.marketplaceName}`;
-  if (mode === "update") {
-    await runOrThrow(context, "claude-code", commands, "claude", ["plugin", "marketplace", "update", target.marketplaceName]);
-    await runOrThrow(context, "claude-code", commands, "claude", ["plugin", "update", plugin]);
-  } else {
-    await addOrRefreshMarketplace(
-      context,
-      "claude-code",
-      commands,
-      "claude",
-      ["plugin", "marketplace", "add", target.marketplaceUrl],
-      ["plugin", "marketplace", "update", target.marketplaceName],
-    );
-    await runOrThrow(context, "claude-code", commands, "claude", ["plugin", "install", plugin]);
-  }
-  return { agent: "claude-code", path: null, commands, next: "Restart Claude Code to load it." };
-}
-
 async function readClaudeLocalMarketplace(path: string): Promise<ClaudeLocalMarketplace> {
   const fresh: ClaudeLocalMarketplace = { name: CLAUDE_LOCAL_MARKETPLACE_NAME, owner: { name: "Skillset" }, plugins: [] };
   try {
@@ -248,9 +192,8 @@ async function readClaudeLocalMarketplace(path: string): Promise<ClaudeLocalMark
  * Installs or updates a Plugin for Claude Code through a local Skillset marketplace.
  *
  * @remarks
- * Used when the Registry's hosted marketplace cannot be: Claude Code refuses a
- * Plugin archive that is not HTTPS or that is on a local or private host. The
- * Plugin is written beside a marketplace file under
+ * Claude Code cannot read the Registry's hosted marketplace, because it sends no
+ * Token when it downloads it. So the Plugin is written beside a marketplace file under
  * `~/.claude/plugins/local/skillset/`, that marketplace is added to Claude Code
  * (or refreshed), and the Plugin is installed or updated from it — the way the
  * JFrog CLI does. The entry's version carries `revision`, so Claude Code sees a
@@ -260,7 +203,9 @@ async function readClaudeLocalMarketplace(path: string): Promise<ClaudeLocalMark
  * @param name - The Plugin's name, which names its directory and marketplace entry.
  * @param files - The Plugin's files, from `extractArtifactFiles`.
  * @param revision - The Plugin's version as the Registry has it, e.g. `1.2.0+1717000000`.
- * @param mode - `install`, or `update` for a Plugin already installed from it.
+ * @param mode - `update` fails when Claude Code does not have the Plugin. `install` tries the
+ * update first, which leaves a disabled Plugin disabled where `claude plugin install` would
+ * enable it, and installs when that fails.
  * @returns Where the files were written, and the commands run.
  * @throws Error when the files hold no `.claude-plugin/plugin.json`, when `claude` is not on
  * PATH, or naming the command and its output when one fails.
@@ -297,11 +242,15 @@ export async function installClaudeCodePluginLocally(
     ["plugin", "marketplace", "add", root],
     ["plugin", "marketplace", "update", CLAUDE_LOCAL_MARKETPLACE_NAME],
   );
-  await runOrThrow(context, "claude-code", commands, "claude", [
-    "plugin",
-    mode,
-    `${name}@${CLAUDE_LOCAL_MARKETPLACE_NAME}`,
-  ]);
+  const id = `${name}@${CLAUDE_LOCAL_MARKETPLACE_NAME}`;
+  const update = ["plugin", "update", id];
+  if (mode === "update") {
+    await runOrThrow(context, "claude-code", commands, "claude", update);
+  } else {
+    commands.push(commandLine("claude", update));
+    const updated = await context.run("claude", update);
+    if (updated.code !== 0) await runOrThrow(context, "claude-code", commands, "claude", ["plugin", "install", id]);
+  }
   return { agent: "claude-code", path, commands, next: "Restart Claude Code to load it." };
 }
 

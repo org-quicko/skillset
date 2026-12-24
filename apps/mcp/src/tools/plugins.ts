@@ -1,6 +1,5 @@
 import { dirname, join } from "node:path";
 import {
-  CLAUDE_MARKETPLACE_PATH,
   McpSchema,
   PLUGIN_AGENT_IDS,
   PLUGIN_AGENTS,
@@ -73,10 +72,6 @@ function pluginRegistry(deps: PluginToolDeps): PluginRegistry {
       const res = await deps.fetchImpl(new URL(`/api/resources/${plugin.id}/artifact?source=mcp`, deps.registry));
       if (!res.ok) throw new Error(`Downloading the Artifact failed (status ${res.status}).`);
       return new Uint8Array(await res.arrayBuffer());
-    },
-    marketplaceName: async () => {
-      const url = new URL(CLAUDE_MARKETPLACE_PATH, deps.registry);
-      return (await fetchJson(deps.fetchImpl, url, z.object({ name: z.string() }), "The Registry's marketplace")).name;
     },
   };
 }

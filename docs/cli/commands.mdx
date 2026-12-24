@@ -330,7 +330,7 @@ skillset plugins install <name> [--agent <id>] [--namespace <ns>] [--json]
   Which party named the Plugin, when a bare name matches more than one publisher.
 </ParamField>
 
-- `claude-code` adds the Registry's `/.claude-plugin/marketplace.json` to Claude Code and runs `claude plugin install <name>@<marketplace>` when the Registry is public HTTPS. Otherwise it writes the Plugin to a local marketplace under `~/.claude/plugins/local/skillset/` and installs `<name>@skillset-local`.
+- `claude-code` writes the Plugin to a local marketplace under `~/.claude/plugins/local/skillset/` and installs `<name>@skillset-local`. A Plugin from another Namespace is `<name>--<namespace>`. Installing again keeps a disabled Plugin disabled.
 - `cursor` copies the Plugin to `~/.cursor/plugins/local/<name>/`.
 - `codex` writes it to a local marketplace under `~/.agents/plugins/local/skillset/`, then runs `codex plugin marketplace add` and `codex plugin add <name>@skillset`.
 
@@ -353,7 +353,19 @@ Every install is recorded in `plugins.json` beside the CLI's config, for `plugin
 
 <Accordion title="plugins update — Update Plugins installed with the CLI">
 
-Checks every Plugin installed with `skillset plugins install` (or the MCP server's `install_plugin`) from the configured Registry, or the one named, and reinstalls those republished since. A Plugin whose version and publish time are unchanged is left alone.
+Checks every Plugin installed with `skillset plugins install` (or the MCP server's `install_plugin`) from the configured Registry, or the one named, and reinstalls those republished since. A Plugin whose version and publish time are unchanged is left alone. `update` never installs: a Claude Code Plugin that you uninstalled, and that was republished since, fails with the `plugins install` command to run.
+
+**One-time step for Claude Code.** An older version installed Plugins from the Registry's hosted marketplace, which now needs a Token that Claude Code does not send. `update` does not change such a Plugin. It reports it as `failed` and exits with code 1 until you move it:
+
+```bash
+claude plugin list
+claude plugin uninstall <name>@<marketplace> --keep-data
+skillset plugins install <name> --namespace <namespace> --agent claude-code
+```
+
+`update` prints these commands with the names filled in (`<name>--<namespace>` in the uninstall command for a Plugin from another Namespace). `claude plugin list` shows the marketplace name. Always give it: the bare name can remove a Plugin of the same name from another marketplace. Skip the uninstall if Claude Code no longer has the old copy. The new copy is enabled, and saved Plugin data and settings are not carried over. If you run `install` first, both copies are installed: find the old one with `claude plugin list` and run `claude plugin uninstall <name>@<marketplace> --keep-data`.
+
+An older version also installed Plugins from another Namespace by their plain name on some Registries. After `plugins install`, remove that copy with `claude plugin uninstall <name>@skillset-local`.
 
 ```bash
 skillset plugins update [name] [--agent <id>] [--namespace <ns>] [--force] [--json]

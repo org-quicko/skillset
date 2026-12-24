@@ -1,7 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
-  CLAUDE_MARKETPLACE_PATH,
   claudeMarketplaceEntryName,
   extractArtifactFiles,
   formatSkillValidationError,
@@ -14,7 +13,6 @@ import {
 } from "@in-org-quicko/skillset-shared";
 import { z } from "zod";
 import {
-  installClaudeCodePluginHosted,
   installClaudeCodePluginLocally,
   installCodexPlugin,
   installCursorPlugin,
@@ -31,8 +29,6 @@ export interface PluginRegistry {
   fetchPlugin(name: string, namespace: string | undefined): Promise<Plugin>;
   /** Downloads the Plugin's Artifact as zip bytes. */
   downloadArtifact(plugin: Plugin): Promise<Uint8Array>;
-  /** The `name` the Registry's hosted Claude Code marketplace goes by, which an Admin can change. */
-  marketplaceName(): Promise<string>;
 }
 
 /** Where a Plugin install runs, plus the file that remembers every install for `update`. */
@@ -74,6 +70,7 @@ const PluginInstallRecordSchema = z.object({
   agent: z.enum(PLUGIN_AGENT_IDS),
   /** The Plugin's version as the Registry had it, e.g. `1.2.0+1717000000`. */
   revision: z.string(),
+  /** `hosted` marks a Claude Code install from the Registry's hosted marketplace, by an older Skillset. */
   via: z.enum(["hosted", "local"]).nullable(),
   installed_at: z.string(),
 });
@@ -131,43 +128,6 @@ function revisionOf(plugin: Plugin): string {
   return `${plugin.version ?? "0.0.0"}+${Math.floor(new Date(plugin.updated_at).getTime() / 1000)}`;
 }
 
-/**
- * Whether Claude Code accepts Plugin archives from this Registry: HTTPS, and not on a
- * loopback, private, or link-local host.
- *
- * @remarks
- * Claude Code refuses a marketplace whose archive URLs fail this, so the installer
- * installs from a local copy instead. A hostname is not resolved, so a public name
- * pointing at a private address still reads as public.
- *
- * @param registry - The Registry's URL.
- * @returns `true` when the Registry's hosted marketplace is usable by Claude Code.
- * @throws TypeError when `registry` is not a URL.
- * @example
- * ```ts
- * servesHostedMarketplace("https://skills.acme.com"); // -> true
- * servesHostedMarketplace("http://localhost:3000"); // -> false
- * ```
- */
-export function servesHostedMarketplace(registry: string): boolean {
-  const url = new URL(registry);
-  if (url.protocol !== "https:") return false;
-  const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return false;
-  if (host === "::1" || host.startsWith("fe80:") || host.startsWith("fc") || host.startsWith("fd")) return false;
-  const octets = host.split(".").map(Number);
-  if (octets.length !== 4 || octets.some((octet) => !Number.isInteger(octet))) return true;
-  const [a = 0, b = 0] = octets;
-  return !(
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168)
-  );
-}
-
 /** Downloads and inspects a Plugin's Artifact; a failed inspection throws naming the rule it broke. */
 async function downloadPluginFiles(source: PluginRegistry, plugin: Plugin) {
   const bytes = await source.downloadArtifact(plugin);
@@ -179,34 +139,25 @@ async function downloadPluginFiles(source: PluginRegistry, plugin: Plugin) {
   }
 }
 
+/** A Plugin's name in Claude Code: its own for the Registry's Namespace, else qualified by the Namespace. */
+function claudeEntryName(plugin: Pick<PluginInstallRecord, "registry" | "name" | "namespace">): string {
+  const isOwn = plugin.namespace === registryNamespace(plugin.registry);
+  return claudeMarketplaceEntryName(plugin.name, plugin.namespace, isOwn);
+}
+
 async function installForAgent(
   ctx: RegistryPluginContext,
   source: PluginRegistry,
   plugin: Plugin,
   agent: PluginAgent,
-  previous: PluginInstallRecord | undefined,
+  mode: PluginInstallMode,
 ): Promise<RegistryPluginInstallReport> {
-  if (agent === "claude-code") {
-    const via = servesHostedMarketplace(source.registry) ? "hosted" : "local";
-    // Moving between hosted and local is a fresh install into the other marketplace.
-    const mode: PluginInstallMode = previous?.via === via ? "update" : "install";
-    if (via === "hosted") {
-      const isOwn = plugin.namespace === registryNamespace(source.registry);
-      const report = await installClaudeCodePluginHosted(
-        ctx,
-        {
-          marketplaceUrl: new URL(CLAUDE_MARKETPLACE_PATH, source.registry).href,
-          marketplaceName: await source.marketplaceName(),
-          entry: claudeMarketplaceEntryName(plugin.name, plugin.namespace, isOwn),
-        },
-        mode,
-      );
-      return { ...report, via };
-    }
-    const files = await downloadPluginFiles(source, plugin);
-    return { ...(await installClaudeCodePluginLocally(ctx, plugin.name, files, revisionOf(plugin), mode)), via };
-  }
   const files = await downloadPluginFiles(source, plugin);
+  if (agent === "claude-code") {
+    const name = claudeEntryName({ ...plugin, registry: source.registry });
+    const report = await installClaudeCodePluginLocally(ctx, name, files, revisionOf(plugin), mode);
+    return { ...report, via: "local" };
+  }
   const report =
     agent === "cursor"
       ? await installCursorPlugin(ctx, plugin.name, files)
@@ -219,17 +170,19 @@ async function installForAgent(
  * {@link updateRegistryPlugins} can bring it up to date later.
  *
  * @remarks
- * Each agent installs its own way: Claude Code from the Registry's hosted marketplace when
- * {@link servesHostedMarketplace} allows it and from a local marketplace otherwise, Cursor by
+ * Each agent installs its own way: Claude Code through a local Skillset marketplace, Cursor by
  * copying the files to `~/.cursor/plugins/local/<name>/`, and Codex through a local Skillset
- * marketplace and `codex plugin add`. Installing one already installed updates it. The caller
- * decides `agent`; this does not check the Plugin has a manifest for it.
+ * marketplace and `codex plugin add`. Installing one already installed updates it, and a
+ * disabled one stays disabled. Claude Code knows a Plugin from another Namespace by a Namespaced
+ * name, so two of one name stay apart. A copy Claude Code got from the Registry's hosted
+ * marketplace is not touched: `next` tells the User how to remove it. The caller decides
+ * `agent`; this does not check the Plugin has a manifest for it.
  *
  * @param ctx - The home directory, how to run an agent's CLI, and where install records live.
  * @param source - How to reach the Registry.
  * @param plugin - The Plugin, as the Registry reported it.
  * @param agent - The agent to install for.
- * @returns What the install did, and whether Claude Code got it hosted or locally.
+ * @returns What the install did.
  * @throws Error when the agent's CLI is missing or fails, when the records file is malformed,
  * or, naming the rule, when the downloaded Artifact fails inspection.
  * @example
@@ -246,8 +199,27 @@ export async function installRegistryPlugin(
 ): Promise<RegistryPluginInstallReport> {
   const records = await readRecords(ctx.recordsPath);
   const key = { registry: source.registry, namespace: plugin.namespace, name: plugin.name, agent };
-  const previous = records.find(sameInstall(key));
-  const report = await installForAgent(ctx, source, plugin, agent, previous);
+  const hosted = records.find(sameInstall(key))?.via === "hosted";
+  const report = await installAndRecord(ctx, source, plugin, agent, "install");
+  if (!hosted) return report;
+
+  const entry = claudeEntryName({ ...plugin, registry: source.registry });
+  const removeOld =
+    "If Claude Code still has the copy from the Registry's hosted marketplace, it loads the Plugin twice. " +
+    `To remove that copy, ${removeHostedCopy(entry)}. Its saved data and settings are not carried over.`;
+  return { ...report, next: [report.next, removeOld].filter(Boolean).join(" ") };
+}
+
+async function installAndRecord(
+  ctx: RegistryPluginContext,
+  source: PluginRegistry,
+  plugin: Plugin,
+  agent: PluginAgent,
+  mode: PluginInstallMode,
+): Promise<RegistryPluginInstallReport> {
+  const report = await installForAgent(ctx, source, plugin, agent, mode);
+  const records = await readRecords(ctx.recordsPath);
+  const key = { registry: source.registry, namespace: plugin.namespace, name: plugin.name, agent };
   const record: PluginInstallRecord = {
     ...key,
     id: plugin.id,
@@ -260,13 +232,40 @@ export async function installRegistryPlugin(
 }
 
 /**
+ * How to remove the copy Claude Code got from the hosted marketplace. It names the marketplace,
+ * which only Claude Code knows: the bare name can remove another marketplace's Plugin.
+ */
+function removeHostedCopy(entry: string): string {
+  return (
+    "find its marketplace name with `claude plugin list`, then run " +
+    `\`claude plugin uninstall ${entry}@<marketplace> --keep-data\` (skip this if Claude Code no longer has that copy)`
+  );
+}
+
+/** Why `update` leaves a hosted install alone, and the two steps that move it by hand. */
+function moveByHandMessage(record: PluginInstallRecord): string {
+  return (
+    "Claude Code has it from the Registry's hosted marketplace, which now needs a Token. To move it, " +
+    `${removeHostedCopy(claudeEntryName(record))}. Then run \`${installCommand(record)}\`. ` +
+    "Its saved data and settings are not carried over."
+  );
+}
+
+/** The `plugins install` that installs exactly this record again. */
+function installCommand(record: PluginInstallRecord): string {
+  return `skillset plugins install ${record.name} --namespace ${record.namespace} --agent ${record.agent}`;
+}
+
+/**
  * Brings remembered Plugin installs up to date with the Registry.
  *
  * @remarks
  * Only installs {@link installRegistryPlugin} recorded from `source.registry` are known; a
  * Plugin installed some other way is left alone. One whose revision (manifest version plus
- * publish time) is unchanged is reported current and not touched. One that failed does not
- * stop the rest.
+ * publish time) is unchanged is reported current and not touched. An update never installs:
+ * one the User uninstalled from Claude Code fails, naming the command that installs it again. So
+ * does one Claude Code got from the hosted marketplace, without any request, with the commands
+ * that move it. One that failed does not stop the rest.
  *
  * @param ctx - As for {@link installRegistryPlugin}.
  * @param source - How to reach the Registry.
@@ -298,6 +297,10 @@ export async function updateRegistryPlugins(
   const outcomes: PluginUpdateOutcome[] = [];
   for (const record of installed) {
     const base = { name: record.name, namespace: record.namespace, agent: record.agent };
+    if (record.via === "hosted") {
+      outcomes.push({ ...base, status: "failed", message: moveByHandMessage(record) });
+      continue;
+    }
     try {
       const plugin = await source.fetchPlugin(record.name, record.namespace);
       if (!plugin.agents.includes(record.agent)) {
@@ -308,10 +311,14 @@ export async function updateRegistryPlugins(
         outcomes.push({ ...base, status: "current", revision });
         continue;
       }
-      const report = await installRegistryPlugin(ctx, source, plugin, record.agent);
+      const report = await installAndRecord(ctx, source, plugin, record.agent, "update");
       outcomes.push({ ...base, status: "updated", from: record.revision, to: revision, next: report.next });
     } catch (error) {
-      outcomes.push({ ...base, status: "failed", message: error instanceof Error ? error.message : String(error) });
+      const message = error instanceof Error ? error.message : String(error);
+      // What `claude plugin update` says of a plugin it does not have.
+      const gone = record.agent === "claude-code" && message.includes("is not installed");
+      const hinted = `${message.replace(/[.\s]*$/, "")}. To install it, run \`${installCommand(record)}\`.`;
+      outcomes.push({ ...base, status: "failed", message: gone ? hinted : message });
     }
   }
   return outcomes;

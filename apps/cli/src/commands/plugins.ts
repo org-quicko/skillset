@@ -1,6 +1,5 @@
 import { dirname, join } from "node:path";
 import {
-  CLAUDE_MARKETPLACE_PATH,
   PLUGIN_AGENT_IDS,
   PLUGIN_AGENTS,
   PluginSchema,
@@ -18,11 +17,10 @@ import {
   type RegistryPluginContext,
   type RunCommand,
 } from "@in-org-quicko/skillset-installer";
-import { z } from "zod";
-import { downloadBinary, registryFetch, sendToRegistry, type RegistryClient } from "../http.js";
+import { downloadBinary, registryFetch, type RegistryClient } from "../http.js";
 import { openAuthenticatedClient, type SessionDeps } from "../session.js";
 
-export { servesHostedMarketplace, type PluginUpdateOutcome } from "@in-org-quicko/skillset-installer";
+export type { PluginUpdateOutcome } from "@in-org-quicko/skillset-installer";
 
 export interface PluginInstallDeps extends SessionDeps {
   homeDir: string;
@@ -48,7 +46,7 @@ export interface PluginInstallResult extends PluginInstallReport {
   name: string;
   namespace: string;
   supported_agents: PluginAgent[];
-  /** How Claude Code got it: from the Registry's hosted marketplace, or a local copy. `null` for other agents. */
+  /** `local` for Claude Code, `null` for other agents. */
   via: PluginVia;
 }
 
@@ -62,18 +60,11 @@ async function fetchPlugin(client: RegistryClient, name: string, namespace: stri
   return registryFetch(client, `/resources/plugin/by-name/${encodeURIComponent(name)}${query}`, PluginSchema);
 }
 
-/** The `name` the Registry's hosted Claude Code marketplace goes by, which an Admin can change. */
-async function hostedMarketplaceName(client: RegistryClient): Promise<string> {
-  const res = await sendToRegistry(client, CLAUDE_MARKETPLACE_PATH);
-  return z.object({ name: z.string() }).parse(await res.json()).name;
-}
-
 function pluginRegistry(client: RegistryClient): PluginRegistry {
   return {
     registry: client.registry,
     fetchPlugin: (name, namespace) => fetchPlugin(client, name, namespace),
     downloadArtifact: (plugin) => downloadBinary(client, `/resources/${plugin.id}/artifact?source=cli`),
-    marketplaceName: () => hostedMarketplaceName(client),
   };
 }
 
@@ -119,9 +110,8 @@ async function chooseAgent(
  * installed for an agent it has no manifest for. Each agent installs its own
  * way, as the JFrog CLI does:
  *
- * - Claude Code adds the Registry's hosted `/.claude-plugin/marketplace.json`
- *   and runs `claude plugin install` when the Registry is public HTTPS; when it
- *   is not, which Claude Code refuses, the CLI writes a local marketplace instead.
+ * - Claude Code gets the files in a local Skillset marketplace, then
+ *   `claude plugin install`.
  * - Cursor gets the files copied to `~/.cursor/plugins/local/<name>/`.
  * - Codex gets the files in a local Skillset marketplace, then `codex plugin add`.
  *

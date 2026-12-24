@@ -65,6 +65,7 @@ afterEach(async () => {
 
 function depsFor(serve: () => ReturnType<typeof plugin>) {
   const ran: string[] = [];
+  const installed = new Set<string>();
   const { fetch, calls } = stubFetch((url) => {
     if (url.startsWith(`${REGISTRY}/api/resources/plugin/by-name/review-suite`)) return jsonResponse(200, serve());
     if (url.startsWith(`${REGISTRY}/api/resources/mcp/by-name/`)) return jsonResponse(200, mcpServer);
@@ -77,6 +78,10 @@ function depsFor(serve: () => ReturnType<typeof plugin>) {
     ctx: { cwd: home, env: { SKILLSET_CONFIG_PATH: join(home, "config", "config.json") }, homeDir: home },
     run: async (command, args) => {
       ran.push([command, ...args].join(" "));
+      // `claude` refuses to update a plugin it does not have.
+      const [, verb, id = ""] = args;
+      if (verb === "install") installed.add(id);
+      if (verb === "update" && !installed.has(id)) return { code: 1, output: `Plugin "${id}" is not installed` };
       return { code: 0, output: "" };
     },
   };

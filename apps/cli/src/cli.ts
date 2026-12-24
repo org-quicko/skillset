@@ -420,7 +420,6 @@ plugins
       const supported = result.supported_agents.map((agent) => PLUGIN_AGENTS[agent].label).join(", ");
       p.log.success(`Installed ${pc.cyan(result.name)} for ${PLUGIN_AGENTS[result.agent].label}`);
       p.log.message(pc.dim(`Supports: ${supported}`));
-      if (result.via === "hosted") p.log.message(pc.dim("From: the Registry's hosted marketplace"));
       if (result.path) p.log.message(pc.dim(`Files: ${result.path}`));
       for (const command of result.commands) p.log.message(pc.dim(`Ran: ${command}`));
       if (result.next) p.log.info(result.next);

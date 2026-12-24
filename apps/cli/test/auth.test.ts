@@ -13,7 +13,7 @@ import { runSearch } from "../src/commands/search.js";
 import { runUpdate } from "../src/commands/update.js";
 import { runWhoami } from "../src/commands/whoami.js";
 import type { SessionDeps } from "../src/session.js";
-import { sendToRegistry } from "../src/http.js";
+import { downloadBinary } from "../src/http.js";
 import { writeConfig } from "../src/config.js";
 import { toJsonError } from "../src/json.js";
 import { jsonResponse, stubFetch } from "./helpers.js";
@@ -285,15 +285,15 @@ describe("a redirect", () => {
       port: 0,
       fetch: (req) => {
         const { pathname } = new URL(req.url);
-        if (pathname === "/echo") return new Response(req.headers.get("authorization") ?? "none");
-        return Response.redirect(pathname === "/stays" ? "/echo" : elsewhere.url.href, 302);
+        if (pathname === "/api/echo") return new Response(req.headers.get("authorization") ?? "none");
+        return Response.redirect(pathname === "/api/stays" ? "/api/echo" : elsewhere.url.href, 302);
       },
     });
 
     try {
       const client = { fetch, registry: registry.url.href, token: TOKEN };
-      expect(await (await sendToRegistry(client, "/stays")).text()).toBe(`Bearer ${TOKEN}`);
-      expect(await (await sendToRegistry(client, "/leaves")).text()).toBe("none");
+      expect(new TextDecoder().decode(await downloadBinary(client, "/stays"))).toBe(`Bearer ${TOKEN}`);
+      expect(new TextDecoder().decode(await downloadBinary(client, "/leaves"))).toBe("none");
     } finally {
       await registry.stop(true);
       await elsewhere.stop(true);

@@ -57,12 +57,8 @@ export interface RegistryClient {
  * @throws RegistryUnreachableError when the request never got an answer.
  * @throws ApiError when the Registry answered with a non-2xx status; for a 401, its message
  * says to run `skillset login`.
- * @example
- * ```ts
- * const res = await sendToRegistry(client, "/.claude-plugin/marketplace.json");
- * ```
  */
-export async function sendToRegistry(client: RegistryClient, path: string, init: RequestInit = {}): Promise<Response> {
+async function send(client: RegistryClient, path: string, init: RequestInit = {}): Promise<Response> {
   let res: Response;
   try {
     res = await client.fetch(new URL(path, client.registry), {
@@ -126,7 +122,7 @@ export async function registryFetch<T>(
   schema: z.ZodType<T> | null,
   init: RequestInit = {},
 ): Promise<T> {
-  const res = await sendToRegistry(client, `/api${path}`, {
+  const res = await send(client, `/api${path}`, {
     ...init,
     headers: { "content-type": "application/json", ...init.headers },
   });
@@ -155,7 +151,7 @@ export async function registryFetch<T>(
  * ```
  */
 export async function downloadBinary(client: RegistryClient, path: string): Promise<Uint8Array> {
-  const res = await sendToRegistry(client, `/api${path}`);
+  const res = await send(client, `/api${path}`);
   return new Uint8Array(await res.arrayBuffer());
 }
 

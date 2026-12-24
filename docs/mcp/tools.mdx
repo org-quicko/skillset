@@ -280,7 +280,7 @@ Both take the same parameters as `search_skills` (`query`, `tag`, `limit`, `curs
 
 ### `install_plugin`
 
-Install a Plugin for one coding agent it has a manifest for. Plugins install per User, not per project: Claude Code through `claude plugin install` (from the Registry's hosted marketplace when it is public HTTPS, otherwise a local one), Cursor into `~/.cursor/plugins/local/<name>/`, and Codex through `codex plugin add`. Installing a Plugin already installed updates it.
+Install a Plugin for one coding agent it has a manifest for. Plugins install per User, not per project: Claude Code through a local marketplace and `claude plugin install`, Cursor into `~/.cursor/plugins/local/<name>/`, and Codex through `codex plugin add`. Installing a Plugin already installed updates it. A disabled Plugin stays disabled. If an older version installed it from the Registry's hosted marketplace, the old copy is not removed, and `next` says how to remove it.
 
 The install is recorded in `plugins.json` beside the CLI's config file, so `update_plugins` and `skillset plugins update` both see it.
 
@@ -305,7 +305,9 @@ The install is recorded in `plugins.json` beside the CLI's config file, so `upda
 
 ### `update_plugins`
 
-Update Plugins Skillset installed from this Registry. A Plugin whose revision (manifest version plus publish time) is unchanged is left alone. One failure does not stop the rest.
+Update Plugins Skillset installed from this Registry. A Plugin whose revision (manifest version plus publish time) is unchanged is left alone. It never installs: a Claude Code Plugin that you uninstalled, and that was republished since, is `failed` with the command that installs it again. One failure does not stop the rest.
+
+**One-time step for Claude Code.** A Plugin that an older version installed from the Registry's hosted marketplace is reported `failed` and not changed, because that marketplace now needs a Token. The message gives the steps: find the old copy's marketplace name with `claude plugin list`, run `claude plugin uninstall <name>@<marketplace> --keep-data` (skip this if Claude Code no longer has that copy), then run `skillset plugins install <name> --namespace <namespace> --agent claude-code` (or `install_plugin`). The new copy is enabled, and saved Plugin data and settings are not carried over.
 
 <Tabs>
   <Tab title="Parameters">

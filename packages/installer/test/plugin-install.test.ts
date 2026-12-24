@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SkillFile } from "@in-org-quicko/skillset-shared";
 import {
-  installClaudeCodePluginHosted,
   installClaudeCodePluginLocally,
   installCodexPlugin,
   installCursorPlugin,
@@ -42,60 +41,14 @@ afterEach(async () => {
   await rm(home, { recursive: true, force: true });
 });
 
-const HOSTED = {
-  marketplaceUrl: "https://skills.acme.com/.claude-plugin/marketplace.json",
-  marketplaceName: "skillset",
-  entry: "review-suite",
-};
-
-describe("installClaudeCodePluginHosted", () => {
-  it("adds the Registry's hosted marketplace, then installs the entry from it", async () => {
-    const { context, calls } = contextFor(home);
-    const report = await installClaudeCodePluginHosted(context, HOSTED, "install");
-    expect(calls).toEqual([
-      "claude plugin marketplace add https://skills.acme.com/.claude-plugin/marketplace.json",
-      "claude plugin install review-suite@skillset",
-    ]);
-    expect(report).toMatchObject({ agent: "claude-code", path: null });
-  });
-
-  it("refreshes the marketplace when it is already added", async () => {
-    const { context, calls } = contextFor(home, (line) =>
-      line.includes("marketplace add") ? { code: 1, output: "already exists" } : { code: 0, output: "" },
-    );
-    await installClaudeCodePluginHosted(context, HOSTED, "install");
-    expect(calls.slice(1)).toEqual([
-      "claude plugin marketplace update skillset",
-      "claude plugin install review-suite@skillset",
-    ]);
-  });
-
-  it("refreshes the marketplace and updates the plugin on update", async () => {
-    const { context, calls } = contextFor(home);
-    await installClaudeCodePluginHosted(context, { ...HOSTED, marketplaceName: "acme" }, "update");
-    expect(calls).toEqual(["claude plugin marketplace update acme", "claude plugin update review-suite@acme"]);
-  });
-
-  it("says so when claude is not on PATH", async () => {
-    const { context } = contextFor(home, () => ({ code: null, output: "" }));
-    await expect(installClaudeCodePluginHosted(context, HOSTED, "install")).rejects.toThrow(
-      /Claude Code's `claude` CLI is not on PATH/,
-    );
-  });
-
-  it("reports the install's own output when it fails", async () => {
-    const { context } = contextFor(home, (line) =>
-      line.includes("plugin install") ? { code: 1, output: "plugin not found" } : { code: 0, output: "" },
-    );
-    await expect(installClaudeCodePluginHosted(context, HOSTED, "install")).rejects.toThrow(/plugin not found/);
-  });
-});
-
 describe("installClaudeCodePluginLocally", () => {
   const root = () => join(home, ".claude", "plugins", "local", "skillset");
 
   it("writes the plugin beside a local marketplace that lists it, then installs from it", async () => {
-    const { context, calls } = contextFor(home);
+    // Nothing to update yet, as `claude` says of a first install.
+    const { context, calls } = contextFor(home, (line) =>
+      line.startsWith("claude plugin update") ? { code: 1, output: "not installed" } : { code: 0, output: "" },
+    );
     const report = await installClaudeCodePluginLocally(
       context,
       "review-suite",
@@ -112,7 +65,25 @@ describe("installClaudeCodePluginLocally", () => {
       owner: { name: "Skillset" },
       plugins: [{ name: "review-suite", source: "./review-suite", version: "1.2.0+100" }],
     });
-    expect(calls).toEqual([`claude plugin marketplace add ${root()}`, "claude plugin install review-suite@skillset-local"]);
+    expect(calls).toEqual([
+      `claude plugin marketplace add ${root()}`,
+      "claude plugin update review-suite@skillset-local",
+      "claude plugin install review-suite@skillset-local",
+    ]);
+  });
+
+  const notInstalled = (line: string): CommandResult =>
+    line.startsWith("claude plugin update")
+      ? { code: 1, output: 'Plugin "review-suite" is not installed' }
+      : { code: 0, output: "" };
+
+  it("does not install on an update of a Plugin Claude Code does not have", async () => {
+    const { context, calls } = contextFor(home, notInstalled);
+
+    await expect(
+      installClaudeCodePluginLocally(context, "review-suite", [manifest(".claude-plugin")], "1.0.0+1", "update"),
+    ).rejects.toThrow(/is not installed/);
+    expect(calls.some((line) => line.startsWith("claude plugin install"))).toBe(false);
   });
 
   it("updates in place: a new revision in the marketplace, a refresh, then claude plugin update", async () => {
