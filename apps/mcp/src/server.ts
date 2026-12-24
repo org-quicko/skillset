@@ -361,7 +361,6 @@ const InstallPluginOutputSchema = {
   namespace: z.string(),
   agent: PluginAgentOutputSchema,
   supported_agents: z.array(PluginAgentOutputSchema),
-  via: z.enum(["hosted", "local"]).nullable(),
   path: z.string().nullable(),
   commands: z.array(z.string()),
   next: z.string().nullable(),

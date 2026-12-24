@@ -96,7 +96,7 @@ describe("installPlugin", () => {
     const { deps } = depsFor(() => plugin(["claude-code", "cursor"]));
     const result = await installPlugin(deps, { name: "review-suite" }, "cursor");
 
-    expect(result).toMatchObject({ name: "review-suite", agent: "cursor", supported_agents: ["claude-code", "cursor"], via: null });
+    expect(result).toMatchObject({ name: "review-suite", agent: "cursor", supported_agents: ["claude-code", "cursor"] });
     expect(result.path).toBe(join(home, ".cursor", "plugins", "local", "review-suite"));
     expect((await records()).plugins).toEqual([expect.objectContaining({ name: "review-suite", agent: "cursor" })]);
   });
@@ -105,7 +105,7 @@ describe("installPlugin", () => {
     const { deps, ran } = depsFor(() => plugin(["claude-code", "cursor"]));
     const result = await installPlugin(deps, { name: "review-suite", agent: "claude-code" }, "cursor");
 
-    expect(result).toMatchObject({ agent: "claude-code", via: "local" });
+    expect(result).toMatchObject({ agent: "claude-code" });
     expect(ran.at(-1)).toStartWith("claude plugin install review-suite@");
   });
 

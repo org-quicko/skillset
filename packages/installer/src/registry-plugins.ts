@@ -36,14 +36,6 @@ export interface RegistryPluginContext extends PluginInstallContext {
   recordsPath: string;
 }
 
-/** Where a Claude Code install came from; `null` for agents that only ever install from a local copy. */
-export type PluginVia = "hosted" | "local" | null;
-
-/** What installing one Registry Plugin for one agent did. */
-export interface RegistryPluginInstallReport extends PluginInstallReport {
-  via: PluginVia;
-}
-
 /** What updating one installed Plugin did. */
 export type PluginUpdateOutcome =
   | { name: string; namespace: string; agent: PluginAgent; status: "current"; revision: string }
@@ -145,24 +137,30 @@ function claudeEntryName(plugin: Pick<PluginInstallRecord, "registry" | "name" |
   return claudeMarketplaceEntryName(plugin.name, plugin.namespace, isOwn);
 }
 
+/** An install, and what `plugins.json` records as its `via`. */
+interface AgentInstall {
+  report: PluginInstallReport;
+  via: PluginInstallRecord["via"];
+}
+
 async function installForAgent(
   ctx: RegistryPluginContext,
   source: PluginRegistry,
   plugin: Plugin,
   agent: PluginAgent,
   mode: PluginInstallMode,
-): Promise<RegistryPluginInstallReport> {
+): Promise<AgentInstall> {
   const files = await downloadPluginFiles(source, plugin);
   if (agent === "claude-code") {
     const name = claudeEntryName({ ...plugin, registry: source.registry });
     const report = await installClaudeCodePluginLocally(ctx, name, files, revisionOf(plugin), mode);
-    return { ...report, via: "local" };
+    return { report, via: "local" };
   }
   const report =
     agent === "cursor"
       ? await installCursorPlugin(ctx, plugin.name, files)
       : await installCodexPlugin(ctx, plugin.name, files);
-  return { ...report, via: null };
+  return { report, via: null };
 }
 
 /**
@@ -196,7 +194,7 @@ export async function installRegistryPlugin(
   source: PluginRegistry,
   plugin: Plugin,
   agent: PluginAgent,
-): Promise<RegistryPluginInstallReport> {
+): Promise<PluginInstallReport> {
   const records = await readRecords(ctx.recordsPath);
   const key = { registry: source.registry, namespace: plugin.namespace, name: plugin.name, agent };
   const hosted = records.find(sameInstall(key))?.via === "hosted";
@@ -216,15 +214,15 @@ async function installAndRecord(
   plugin: Plugin,
   agent: PluginAgent,
   mode: PluginInstallMode,
-): Promise<RegistryPluginInstallReport> {
-  const report = await installForAgent(ctx, source, plugin, agent, mode);
+): Promise<PluginInstallReport> {
+  const { report, via } = await installForAgent(ctx, source, plugin, agent, mode);
   const records = await readRecords(ctx.recordsPath);
   const key = { registry: source.registry, namespace: plugin.namespace, name: plugin.name, agent };
   const record: PluginInstallRecord = {
     ...key,
     id: plugin.id,
     revision: revisionOf(plugin),
-    via: report.via,
+    via,
     installed_at: new Date().toISOString(),
   };
   await writeRecords(ctx.recordsPath, [...records.filter((r) => !sameInstall(key)(r)), record]);

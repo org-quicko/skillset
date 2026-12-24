@@ -1374,20 +1374,6 @@
               ]
             }
           },
-          "via": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "hosted",
-                  "local"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "path": {
             "type": [
               "string",
@@ -1412,7 +1398,6 @@
           "namespace",
           "agent",
           "supported_agents",
-          "via",
           "path",
           "commands",
           "next"

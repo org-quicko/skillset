@@ -13,7 +13,6 @@ import {
   type PluginInstallReport,
   type PluginRegistry,
   type PluginUpdateOutcome,
-  type PluginVia,
   type RegistryPluginContext,
   type RunCommand,
 } from "@in-org-quicko/skillset-installer";
@@ -46,8 +45,6 @@ export interface PluginInstallResult extends PluginInstallReport {
   name: string;
   namespace: string;
   supported_agents: PluginAgent[];
-  /** `local` for Claude Code, `null` for other agents. */
-  via: PluginVia;
 }
 
 /** Install records live beside the CLI's config, so the MCP server's installs are updated here too. */

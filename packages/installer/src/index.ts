@@ -438,8 +438,6 @@ export {
   type PluginRegistry,
   type PluginUpdateFilter,
   type PluginUpdateOutcome,
-  type PluginVia,
   type RegistryPluginContext,
-  type RegistryPluginInstallReport,
 } from "./registry-plugins.js";
 export { isSendableToken } from "./token.js";

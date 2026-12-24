@@ -18,7 +18,6 @@ import {
   type McpServerConfigEntry,
   type PluginRegistry,
   type PluginUpdateOutcome,
-  type PluginVia,
   type RunCommand,
 } from "@in-org-quicko/skillset-installer";
 import { z } from "zod";
@@ -37,7 +36,6 @@ export interface InstallPluginResult {
   namespace: string;
   agent: PluginAgent;
   supported_agents: PluginAgent[];
-  via: PluginVia;
   path: string | null;
   commands: string[];
   next: string | null;
@@ -148,7 +146,6 @@ export async function installPlugin(
     namespace: plugin.namespace,
     agent,
     supported_agents: plugin.agents,
-    via: report.via,
     path: report.path,
     commands: report.commands,
     next: report.next ?? null,
