@@ -87,7 +87,8 @@ function mcpPayloadFrom(input: PublishMcpBody): McpPayload {
  */
 export function namespaceForSource(source: string | null, publicUrl: string): string {
   if (!source) return registryNamespace(publicUrl);
-  const project = source.replace(/(\.git)?\/*$/, "").match(/([^/]+\/[^/]+)$/)?.[1];
+  // A Plugin's Source may name its folder (`.../tree/<ref>/<folder>`); the Namespace is the repository's.
+  const project = source.replace(/\/(-\/)?tree\/.*$/, "").replace(/(\.git)?\/*$/, "").match(/([^/]+\/[^/]+)$/)?.[1];
   return project ? project.toLowerCase() : registryNamespace(publicUrl);
 }
 

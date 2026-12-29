@@ -68,6 +68,32 @@ export function resourceSourceUrl(location: SkillSourceLocation): string {
   return `https://${gitProviderConfig(location.provider).host}/${location.project}`;
 }
 
+/**
+ * The URL of the folder a Plugin was imported from, so an update can read that folder again.
+ *
+ * @param location - Where the Plugin's files were read from.
+ * @returns The repository URL for a root location, otherwise the provider's folder-view URL with the ref and folder.
+ * @throws Error if `location.provider` is not a Git Provider this Registry knows.
+ *
+ * @remarks
+ * A Plugin records its folder, unlike a Skill ({@link resourceSourceUrl}),
+ * because a repository too large to search from its root cannot be searched
+ * for the Plugin again. The Namespace is still the repository's, so the
+ * folder never changes the Plugin's identity.
+ *
+ * @example
+ * ```ts
+ * resourceSourceFolderUrl({ provider: "github", project: "acme/plugins", ref: "main", path: "resources/plugins/lint" });
+ * // -> "https://github.com/acme/plugins/tree/main/resources/plugins/lint"
+ * ```
+ */
+export function resourceSourceFolderUrl(location: SkillSourceLocation): string {
+  const repository = resourceSourceUrl(location);
+  if (location.path === "" || location.ref === null) return repository;
+  const view = location.provider === "gitlab" ? "/-/tree/" : "/tree/";
+  return `${repository}${view}${location.ref}/${location.path}`;
+}
+
 /** A Source that names somewhere other than the Registry serving it. */
 export interface ImportedSource {
   url: string;

@@ -72,7 +72,8 @@ export function UpdatePluginForm({
   const repository = repositoryOf(plugin);
   const [tab, setTab] = useState(repository ? "repository" : "upload");
   const [staged, setStaged] = useState<StagedPlugin>();
-  const [folder, setFolder] = useState("");
+  // Starts as the folder the Plugin was Imported from, when its Source names one.
+  const [folder, setFolder] = useState(() => (repository && parseSkillSourceUrl(repository).path ? repository : ""));
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string>();
   const publish = usePublishPlugin();
@@ -193,7 +194,12 @@ export function UpdatePluginForm({
           onClick: () => {
             if (!staged) return;
             // An Imported Plugin keeps its Source, so its Namespace — and so its identity — stays the same.
-            const source = importedSource(plugin.source) ? plugin.source : undefined;
+            // A folder the writer named is kept, so the next update reads it without being told.
+            const source = !importedSource(plugin.source)
+              ? undefined
+              : repository && folder.trim()
+                ? updateSourceUrl(repository, folder)
+                : plugin.source;
             publish.mutate({ files: staged.files, source }, { onSuccess: onPublished });
           },
         }}

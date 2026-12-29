@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { namespaceForSource } from "./resources.service.js";
 import { PublishMcpBodySchema, PublishParamsSchema } from "./resources.schemas.js";
 
 describe("PublishParamsSchema", () => {
@@ -62,5 +63,15 @@ describe("PublishMcpBodySchema", () => {
         packages: [{ registry_name: "npm", name: "mcp-test" }],
       }),
     ).toThrow();
+  });
+});
+
+describe("namespaceForSource", () => {
+  const publicUrl = "https://skills.example.com";
+
+  it("is the repository's, whether or not the Source names a folder", () => {
+    expect(namespaceForSource("https://github.com/Acme/Plugins", publicUrl)).toBe("acme/plugins");
+    expect(namespaceForSource("https://github.com/Acme/Plugins/tree/main/a/b", publicUrl)).toBe("acme/plugins");
+    expect(namespaceForSource("https://gitlab.com/g/sub/proj/-/tree/main/x", publicUrl)).toBe("sub/proj");
   });
 });
