@@ -1,5 +1,6 @@
 import {
   parseSkillSourceUrl,
+  resourceSourceFolderUrl,
   resourceSourceUrl,
   PluginValidationError,
   SkillValidationError,
@@ -460,7 +461,7 @@ export function PublishSkillForm({
       setStep({ kind: "publishing", source, total: chosen.length, done: index });
       try {
         const files = await fetchSkillFilesAt(location);
-        const published = await publishAsync({ files, source: resourceSourceUrl(location) });
+        const published = await publishAsync({ files, source: (kind === "plugin" ? resourceSourceFolderUrl : resourceSourceUrl)(location) });
         outcomes.push({
           path: location.path,
           status: "published",

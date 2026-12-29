@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   importedSource,
   RESOURCE_SOURCE_MAX_LENGTH,
+  resourceSourceFolderUrl,
   resourceSourceUrl,
   reverseDomain,
   SkillValidationError,
@@ -139,5 +140,25 @@ describe("importedSource", () => {
     const url = resourceSourceUrl({ provider: "github", project: "org-quicko/skillset", ref: "main", path: "a" });
 
     expect(importedSource(url)).toEqual({ url, provider: "github" });
+  });
+});
+
+describe("resourceSourceFolderUrl", () => {
+  it("names the folder and ref on GitHub", () => {
+    expect(
+      resourceSourceFolderUrl({ provider: "github", project: "acme/plugins", ref: "main", path: "resources/plugins/lint" }),
+    ).toBe("https://github.com/acme/plugins/tree/main/resources/plugins/lint");
+  });
+
+  it("uses GitLab's folder view", () => {
+    expect(
+      resourceSourceFolderUrl({ provider: "gitlab", project: "acme/group/plugins", ref: "main", path: "lint" }),
+    ).toBe("https://gitlab.com/acme/group/plugins/-/tree/main/lint");
+  });
+
+  it("is the repository for a plugin at the root", () => {
+    expect(resourceSourceFolderUrl({ provider: "github", project: "acme/plugins", ref: "main", path: "" })).toBe(
+      "https://github.com/acme/plugins",
+    );
   });
 });

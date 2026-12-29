@@ -1,5 +1,6 @@
 import {
   buildPluginBundle,
+  parseSkillSourceUrl,
   type SkillFile,
   type SkillSourceLocation,
 } from "@in-org-quicko/skillset-shared";
@@ -40,4 +41,36 @@ export async function findPluginFiles(
     }
   }
   throw new Error(`No plugin named "${name}" was found in the repository it was imported from.`);
+}
+
+/**
+ * Picks the URL an update reads the Plugin from: a folder the writer pasted, or the whole repository.
+ *
+ * @remarks
+ * An Imported Plugin records only its repository (ADR-0041), so for a
+ * repository too large to search from its root the writer names the folder.
+ * The folder must be in the Plugin's own repository, so an update cannot read
+ * another project's files into this Plugin.
+ *
+ * @param repository - The repository URL the Plugin was Imported from.
+ * @param folder - The folder URL as typed; blank means the whole repository.
+ * @returns `repository` for a blank `folder`, otherwise `folder` with a scheme.
+ * @throws Error when `folder` is not a repository URL, or names another repository.
+ * @example
+ * ```ts
+ * updateSourceUrl("https://github.com/acme/plugins", "github.com/acme/plugins/tree/main/p");
+ * // -> "https://github.com/acme/plugins/tree/main/p"
+ * ```
+ */
+export function updateSourceUrl(repository: string, folder: string): string {
+  const typed = folder.trim();
+  if (!typed) return repository;
+
+  const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`;
+  const own = parseSkillSourceUrl(repository);
+  const named = parseSkillSourceUrl(url);
+  if (named.provider !== own.provider || named.project.toLowerCase() !== own.project.toLowerCase()) {
+    throw new Error(`That folder is not in ${own.project}. Paste a folder of the repository this plugin came from.`);
+  }
+  return url;
 }
