@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { SkillFile, SkillSourceLocation } from "@in-org-quicko/skillset-shared";
-import { findPluginFiles } from "../src/lib/plugin-update";
+import { findPluginFiles, updateSourceUrl } from "../src/lib/plugin-update";
 
 const at = (path: string): SkillSourceLocation => ({
   provider: "github",
@@ -55,5 +55,30 @@ describe("findPluginFiles", () => {
     await expect(
       findPluginFiles([at("")], async () => pluginNamed("other"), "review-suite"),
     ).rejects.toThrow(/No plugin named "review-suite"/);
+  });
+});
+
+describe("updateSourceUrl", () => {
+  const repository = "https://github.com/acme/plugins";
+
+  it("reads the whole repository when no folder is given", () => {
+    expect(updateSourceUrl(repository, "  ")).toBe(repository);
+  });
+
+  it("reads the folder a writer pastes, when it is in the same repository", () => {
+    const folder = "https://github.com/acme/plugins/tree/main/resources/plugins";
+    expect(updateSourceUrl(repository, folder)).toBe(folder);
+  });
+
+  it("accepts a folder typed without the scheme", () => {
+    expect(updateSourceUrl(repository, "github.com/acme/plugins/tree/main/p")).toBe(
+      "https://github.com/acme/plugins/tree/main/p",
+    );
+  });
+
+  it("refuses a folder of another repository", () => {
+    expect(() => updateSourceUrl(repository, "https://github.com/acme/other/tree/main/p")).toThrow(
+      "acme/plugins",
+    );
   });
 });

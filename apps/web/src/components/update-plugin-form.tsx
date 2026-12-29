@@ -14,11 +14,12 @@ import {
 } from "@/components/publish-plugin-form";
 import { Button } from "@/components/ui/button";
 import { FormDialogBody, FormDialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePublishPlugin } from "@/hooks/use-skills";
 import { apiErrorMessage } from "@/lib/api";
-import { findPluginFiles } from "@/lib/plugin-update";
+import { findPluginFiles, updateSourceUrl } from "@/lib/plugin-update";
 import { discoverSkillSources, fetchSkillFilesAt } from "@/lib/read-source-files";
 
 /** The repository a Plugin was Imported from, when it was Imported from one this Registry can read. */
@@ -71,6 +72,7 @@ export function UpdatePluginForm({
   const repository = repositoryOf(plugin);
   const [tab, setTab] = useState(repository ? "repository" : "upload");
   const [staged, setStaged] = useState<StagedPlugin>();
+  const [folder, setFolder] = useState("");
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string>();
   const publish = usePublishPlugin();
@@ -98,7 +100,7 @@ export function UpdatePluginForm({
     setReading(true);
     try {
       const files = await findPluginFiles(
-        await discoverSkillSources(repository, "plugin"),
+        await discoverSkillSources(updateSourceUrl(repository, folder), "plugin"),
         fetchSkillFilesAt,
         plugin.name,
       );
@@ -150,6 +152,13 @@ export function UpdatePluginForm({
                     {staged ? "Read again" : "Read latest"}
                   </Button>
                 </div>
+                <Input
+                  value={folder}
+                  onChange={(event) => setFolder(event.target.value)}
+                  disabled={busy}
+                  placeholder="Folder URL, for a large repository (optional)"
+                  aria-label="Folder URL"
+                />
                 {staged && <StagedPluginSummary staged={staged} />}
               </>
             </TabsContent>
